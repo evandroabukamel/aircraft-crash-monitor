@@ -147,6 +147,25 @@ npm run repair -w @aobtd/collector             # applies the current extraction 
 
 The backfill swaps the `when:2d` clause of the Google News searches for 10-day `after:`/`before:` windows. Neither command uses an LLM.
 
+### Tracing and evals (Langfuse)
+
+Optional. With `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` set (Worker secrets, or `.env` for
+Node/Docker; `LANGFUSE_BASE_URL` picks the region), every source scan becomes a Langfuse trace
+named `scan-source`: `fetch-feed` (retriever), then one `analyze-article` per new item with the
+verdict and the extracted fields, `geocode-location` (tool) for relevant ones, and the outcome
+(new accident, merged, unlocated) in metadata. Tags say what started the scan (`scheduled`,
+`backfill`, `manual`) and each cron tick or backfill run is one session. Without the keys nothing
+is sent. No LLM is involved, so traces carry no tokens or costs.
+
+The extractor has an eval dataset of real titles validated by hand,
+[`apps/collector/evals/accidents.json`](apps/collector/evals/README.md). `npm run eval -w @aobtd/collector -- run`
+scores the current rules on it (precision/recall of the relevance filter, accuracy of location,
+fatalities and aircraft, precision per source) and, with the keys set, records the run as a
+Langfuse experiment. See [apps/collector/evals/README.md](apps/collector/evals/README.md).
+
+The Langfuse agent skill ([langfuse/skills](https://github.com/langfuse/skills), MIT) is installed in
+`.claude/skills/langfuse` for Claude Code sessions in this repo.
+
 ### Connecting the MCP server to a client
 
 Over stdio (the client starts the process):

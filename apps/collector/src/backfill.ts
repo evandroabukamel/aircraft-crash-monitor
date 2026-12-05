@@ -15,6 +15,7 @@
 import { createPool, migrate, type SourceRow } from '@aobtd/core';
 import { NominatimGeocoder } from './geocode.js';
 import { loadSources, scanSource, type ScanDeps, type ScanSummary } from './scanner.js';
+import { initTracingFromProcess, shutdownTracing } from './tracing.js';
 
 const log = (msg: string) => process.stderr.write(`[backfill] ${new Date().toISOString()} ${msg}\n`);
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -41,9 +42,11 @@ async function main() {
   const year = Number(process.argv[2] ?? now.getUTCFullYear());
   const stepDays = Number(process.argv[3] ?? 10);
   const only = process.argv[4]?.split(',').map((s) => s.trim()).filter(Boolean);
+  initTracingFromProcess();
   const db = createPool();
   await migrate(db, log);
   const deps: ScanDeps = { db, geocoder: new NominatimGeocoder(db), log };
+  const sessionId = `backfill-${year}-${now.toISOString().slice(0, 16)}`;
   const since = new Date(Date.UTC(year, 0, 1));
   const before = Number((await db.query<{ n: number }>('SELECT count(*) AS n FROM accidents')).rows[0]!.n);
   const totals = { requests: 0, seen: 0, relevant: 0, newArticles: 0, newAccidents: 0, unlocated: 0, errors: 0 };
@@ -64,11 +67,11 @@ async function main() {
     }
     if (source.feed_url.includes('news.google.com') && WHEN.test(source.feed_url)) {
       for (const [from, to] of windows(year, stepDays, now)) {
-        add(await scanSource(deps, source, { url: rangedUrl(source.feed_url, from, to), since }));
+        add(await scanSource(deps, source, { url: rangedUrl(source.feed_url, from, to), since, sessionId }));
         await sleep(1500); // be polite to Google News
       }
     } else {
-      add(await scanSource(deps, source, { url: source.feed_url, since }));
+      add(await scanSource(deps, source, { url: source.feed_url, since, sessionId }));
     }
   }
 
@@ -82,7 +85,7 @@ async function main() {
       `${totals.newArticles} new articles, ${totals.newAccidents} new accidents, ${totals.unlocated} without location, ` +
       `${totals.errors} errors | accidents in the database: ${before} -> ${after} (${inYear.rows[0]!.n} in ${year}) | LLM tokens: 0`,
   );
-  await db.end();
+  await Promise.all([db.end(), shutdownTracing()]);
 }
 
 if (process.argv[1]?.match(/backfill\.(ts|js)$/)) {

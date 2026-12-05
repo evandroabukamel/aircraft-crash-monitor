@@ -3,6 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { NominatimGeocoder } from './geocode.js';
 import { createMcpServer } from './mcp.js';
 import { runDueScans, type ScanDeps } from './scanner.js';
+import { initTracing, type TracingEnv } from './tracing.js';
 
 /**
  * Cloudflare Worker entry point (`aobtd-collector`). The cron trigger replaces the Node
@@ -11,7 +12,7 @@ import { runDueScans, type ScanDeps } from './scanner.js';
  * /mcp is the stateless Streamable HTTP endpoint, behind a bearer token: two of its tools
  * start scans, and a Worker is on the public internet.
  */
-export interface Env {
+export interface Env extends TracingEnv {
   DATABASE_URL: string;
   /** Bearer token for /mcp. Not set: /mcp is off. */
   MCP_TOKEN?: string;
@@ -54,6 +55,7 @@ export function createWorker(open: OpenDeps = openDeps, scan: (deps: ScanDeps) =
         return new Response('Unauthorized', { status: 401, headers: { 'www-authenticate': 'Bearer' } });
       }
 
+      const tracing = initTracing(env);
       const { deps, close } = open(env);
       const server = createMcpServer(deps);
       const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
@@ -61,17 +63,19 @@ export function createWorker(open: OpenDeps = openDeps, scan: (deps: ScanDeps) =
         await server.connect(transport);
         return await transport.handleRequest(request);
       } finally {
-        ctx.waitUntil(server.close().finally(close));
+        ctx.waitUntil(server.close().finally(close).finally(tracing.flush));
       }
     },
 
     async scheduled(_controller: unknown, env: Env, ctx: Ctx): Promise<void> {
+      const tracing = initTracing(env);
       const { deps, close } = open(env);
       try {
         const scanned = await scan(deps);
         deps.log?.(`cron: ${scanned.length} source(s) scanned`);
       } finally {
-        ctx.waitUntil(close());
+        // A Worker is frozen once it returns: spans still queued would be lost.
+        ctx.waitUntil(close().finally(tracing.flush));
       }
     },
   };

@@ -7,11 +7,13 @@ import { NominatimGeocoder } from './geocode.js';
 import { createMcpServer } from './mcp.js';
 import type { ScanDeps } from './scanner.js';
 import { startScheduler } from './scheduler.js';
+import { initTracingFromProcess, shutdownTracing } from './tracing.js';
 
 // In stdio mode stdout is the MCP protocol channel: logs always go to stderr.
 const log = (msg: string) => process.stderr.write(`[collector] ${new Date().toISOString()} ${msg}\n`);
 
 async function main() {
+  if (initTracingFromProcess().enabled) log('Langfuse tracing on');
   const db = createPool();
   await migrate(db, log);
   const deps: ScanDeps = { db, geocoder: new NominatimGeocoder(db), log };
@@ -47,7 +49,7 @@ async function main() {
     log('MCP stdio ready');
   }
 
-  const shutdown = () => void db.end().finally(() => process.exit(0));
+  const shutdown = () => void Promise.allSettled([db.end(), shutdownTracing()]).finally(() => process.exit(0));
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 }

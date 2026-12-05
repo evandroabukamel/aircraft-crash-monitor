@@ -1,5 +1,6 @@
 import type { Db, SourceRow } from '@aobtd/core';
-import { cleanTitle, extractAircraft, extractFatalities, extractLocations, extractOccurredAt, isMannedCrash, mentionsEarlierYear } from './extract.js';
+import { propagateAttributes, startActiveObservation } from '@langfuse/tracing';
+import { analyzeItem, cleanTitle, extractOccurredAt } from './extract.js';
 import type { Geocoder } from './geocode.js';
 import { fetchText, type FetchFn } from './http.js';
 import { parseAsnList } from './parsers/asn.js';
@@ -66,9 +67,38 @@ export interface ScanOptions {
   url?: string;
   /** Items before this date are ignored. Default: the last MAX_AGE_DAYS days. */
   since?: Date;
+  /** Langfuse tag for what started the scan. Default: 'backfill' with `url`, else 'manual'. */
+  trigger?: 'scheduled' | 'backfill' | 'manual';
+  /** Langfuse session that groups the traces of one batch (cron tick, backfill run). */
+  sessionId?: string;
 }
 
 export async function scanSource(deps: ScanDeps, source: SourceRow, opts: ScanOptions = {}): Promise<ScanSummary> {
+  const trigger = opts.trigger ?? (opts.url ? 'backfill' : 'manual');
+  // One trace per source scan; a batch of scans (cron tick, backfill run) shares a session.
+  return propagateAttributes(
+    {
+      traceName: 'scan-source',
+      sessionId: opts.sessionId,
+      tags: ['collector', trigger],
+      metadata: { source: source.slug, parser: source.parser, scanSlot: source.scan_slot },
+    },
+    () =>
+      startActiveObservation('scan-source', async (root) => {
+        root.update({ input: { source: source.slug, url: opts.url ?? source.feed_url, since: opts.since?.toISOString() } });
+        const summary = await scanSourceTraced(deps, source, opts);
+        root.update({
+          output: formatSummary(summary),
+          metadata: { summary },
+          level: summary.status === 'error' ? 'ERROR' : 'DEFAULT',
+          statusMessage: summary.error,
+        });
+        return summary;
+      }),
+  );
+}
+
+async function scanSourceTraced(deps: ScanDeps, source: SourceRow, opts: ScanOptions): Promise<ScanSummary> {
   const { db, geocoder } = deps;
   const now = deps.now?.() ?? new Date();
   const summary: ScanSummary = {
@@ -81,11 +111,21 @@ export async function scanSource(deps: ScanDeps, source: SourceRow, opts: ScanOp
   const runId = run.rows[0]!.id;
 
   try {
-    const res = await fetchText(opts.url ?? source.feed_url, {
-      etag: opts.url ? null : source.etag,
-      lastModified: opts.url ? null : source.last_modified,
-      fetchFn: deps.fetchFn,
-    });
+    const url = opts.url ?? source.feed_url;
+    const res = await startActiveObservation(
+      'fetch-feed',
+      async (obs) => {
+        obs.update({ input: { url } });
+        const r = await fetchText(url, {
+          etag: opts.url ? null : source.etag,
+          lastModified: opts.url ? null : source.last_modified,
+          fetchFn: deps.fetchFn,
+        });
+        obs.update({ output: { status: r.status, bytes: r.status === 'ok' ? r.body.length : 0 } });
+        return r;
+      },
+      { asType: 'retriever' },
+    );
     if (res.status === 'not_modified') {
       summary.status = 'not_modified';
     } else {
@@ -98,34 +138,49 @@ export async function scanSource(deps: ScanDeps, source: SourceRow, opts: ScanOp
 
       for (const item of items) {
         if (known.has(item.url)) continue;
-        const title = cleanTitle(item.title);
-        const text = `${title}. ${item.summary ?? ''}`;
-        if (!item.structured && (!isMannedCrash(text) || mentionsEarlierYear(title, item.publishedAt))) continue;
-        summary.relevant++;
+        await startActiveObservation('analyze-article', async (obs) => {
+          obs.update({ input: { title: item.title, publishedAt: item.publishedAt?.toISOString() }, metadata: { url: item.url } });
+          const a = analyzeItem(item);
+          obs.update({ output: { verdict: a.verdict, locations: a.locations, fatalities: a.fatalities, aircraft: a.aircraft } });
+          if (!a.relevant) return;
+          summary.relevant++;
 
-        const candidates = item.location ? [item.location, ...extractLocations(item.location)] : extractLocations(text);
-        const where = await locate(geocoder, candidates);
-        if (!where) {
-          summary.unlocated++;
-          continue;
-        }
-        const saved = await saveArticle(
-          db,
-          {
-            occurredAt: item.occurredAt ?? extractOccurredAt(text, item.publishedAt, now),
-            location: where.place,
-            lat: where.lat,
-            lng: where.lng,
-            country: where.country,
-            aircraft: item.aircraft ?? extractAircraft(text),
-            fatalities: item.fatalities ?? extractFatalities(text),
-          },
-          { sourceId: source.id, url: item.url, title: item.title, publishedAt: item.publishedAt },
-        );
-        if (saved) {
-          summary.newArticles++;
-          if (saved.created) summary.newAccidents++;
-        }
+          const where = await startActiveObservation(
+            'geocode-location',
+            async (tool) => {
+              tool.update({ input: { candidates: a.locations.slice(0, 3) } });
+              const hit = await locate(geocoder, a.locations);
+              tool.update({ output: hit });
+              return hit;
+            },
+            { asType: 'tool' },
+          );
+          if (!where) {
+            summary.unlocated++;
+            obs.update({ metadata: { url: item.url, outcome: 'unlocated' } });
+            return;
+          }
+          const text = `${cleanTitle(item.title)}. ${item.summary ?? ''}`;
+          const saved = await saveArticle(
+            db,
+            {
+              occurredAt: item.occurredAt ?? extractOccurredAt(text, item.publishedAt, now),
+              location: where.place,
+              lat: where.lat,
+              lng: where.lng,
+              country: where.country,
+              aircraft: a.aircraft,
+              fatalities: a.fatalities,
+            },
+            { sourceId: source.id, url: item.url, title: item.title, publishedAt: item.publishedAt },
+          );
+          const outcome = !saved ? 'duplicate' : saved.created ? 'new_accident' : 'merged';
+          obs.update({ metadata: { url: item.url, outcome, country: where.country } });
+          if (saved) {
+            summary.newArticles++;
+            if (saved.created) summary.newAccidents++;
+          }
+        });
       }
     }
     if (!opts.url) {
@@ -151,11 +206,12 @@ export async function scanSource(deps: ScanDeps, source: SourceRow, opts: ScanOp
 /** Scans, one by one, the sources whose daily window has come and that were not scanned yet in the period. */
 export async function runDueScans(deps: ScanDeps): Promise<ScanSummary[]> {
   const now = deps.now?.() ?? new Date();
+  const sessionId = `scheduled-${now.toISOString().slice(0, 13)}h`;
   const results: ScanSummary[] = [];
   for (const source of await loadSources(deps.db)) {
     if (!source.enabled || !isDue(source.scan_slot, source.last_scan_at, now)) continue;
     if (!(await claimSource(deps.db, source, now))) continue;
-    results.push(await scanSource(deps, source));
+    results.push(await scanSource(deps, source, { trigger: 'scheduled', sessionId }));
   }
   return results;
 }

@@ -5,6 +5,8 @@
  * Scandinavian languages (NO, SV, DA).
  */
 
+import type { RawItem } from './parsers/types.js';
+
 const AIRCRAFT =
   /\b(planes?|airplanes?|aircraft|airliner|jet|helicopters?|chopper|seaplane|glider|gyrocopter|ultralight|hot[- ]air balloon|cessna|piper|beechcraft|embraer|boeing|airbus|bombardier|cirrus|robinson|avi[aã]o|avi[oõ]es|aeronaves?|helic[oó]ptero|monomotor|bimotor|planador|ultraleve|avion|h[ée]licopt[èe]re|appareil|flugzeug|hubschrauber|kleinflugzeug|maschine)\b/i;
 
@@ -30,7 +32,19 @@ const NORDIC_CRASH = new RegExp(
  * inspections and lawsuits are not crashes.
  */
 const EXCLUDE =
-  /\b(drones?|uavs?|unmanned|remotely piloted|model (?:aircraft|plane)|aeromodel\w*|vant|missiles?|rockets?|satellites?|foguete|m[íi]sseis?|m[íi]ssil|simulator|simulador|flight sim|stock|market crash|shot down|abatid[oa]s?|abgeschossen|drohnen?|mandates?|inspections?|airworthiness|recalls?|lawsuits?|sues|wrongful death|anniversary|years? after|anos? (?:ap[óo]s|depois)|risks? (?:of|detach\w*)|could|dr[öo]nare\w*|skutt ned|skj[øo]t ned|sk[öo]ts ned|nedskj?ut\w*|b[øo]rsen)\b/i;
+  /\b(drones?|uavs?|unmanned|remotely piloted|model (?:aircraft|plane)|aeromodel\w*|vant|missiles?|rockets?|satellites?|foguete|m[íi]sseis?|m[íi]ssil|simulator|simulador|flight sim|stock|market crash|shot down|abatid[oa]s?|abgeschossen|drohnen?|mandates?|inspections?|airworthiness|recalls?|lawsuits?|sues|wrongful death|anniversary|years? after|anos? (?:ap[óo]s|depois)|risks? (?:of|detach\w*)|could|dr[öo]nare\w*|skutt ned|skj[øo]t ned|sk[öo]ts ned|nedskj?ut\w*|b[øo]rsen|(?:preliminary|final|first|interim) report|report (?:into|on)|relat[óo]rio|(?:cenipa|investiga[çc][ãa]o|per[íi]cia|laudo) aponta|false alarm|landed safely|alarme falso|velad[oa]s?|vel[óo]rio|sepultad[oa]s?|enterrad[oa]s?|funerals?)\b/i;
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const IN_MONTH = /\bin (jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(?:uary|ruary|ch|il|e|y|ust|t|tember|ober|ember)?\b\.?/i;
+
+/**
+ * News placing the crash in an earlier month of the same year ("crash in Feb.", published in
+ * September): a follow-up, which would be stored with the publication date.
+ */
+export function mentionsEarlierMonth(text: string, publishedAt: Date | undefined): boolean {
+  const m = publishedAt && text.match(IN_MONTH);
+  return Boolean(m && MONTHS.indexOf(m[1]!.toLowerCase()) < publishedAt!.getUTCMonth());
+}
 
 /**
  * News citing a year before its publication ("Final report on 2024 jet crash"):
@@ -65,6 +79,10 @@ const NORDIC_NUMBER_WORDS: Record<string, number> = {
   sju: 7, syv: 7, 'åtte': 8, 'åtta': 8, otte: 8, ni: 9, nio: 9, ti: 10, tio: 10,
 };
 
+const FRENCH_NUMBER_WORDS: Record<string, number> = {
+  un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10,
+};
+
 export function extractFatalities(text: string): number | undefined {
   const num = '(\\d{1,4}|' + Object.keys(NUMBER_WORDS).join('|') + ')';
   const value = (v: string) => NUMBER_WORDS[v.toLowerCase()] ?? Number(v);
@@ -77,11 +95,16 @@ export function extractFatalities(text: string): number | undefined {
     const m = text.match(re);
     if (m?.[1]) return value(m[1]);
   }
+  // "la mort des deux pilotes" / "trois morts". French words stay apart ("six", "une" elsewhere).
+  const frNum = '(\\d{1,4}|' + Object.keys(FRENCH_NUMBER_WORDS).join('|') + ')';
+  const french = text.match(new RegExp(`\\bmort\\s+(?:de|des|d')\\s*${frNum}\\b|\\b${frNum}\\s+(?:morts?|tués?)\\b`, 'i'));
+  const frValue = french?.[1] ?? french?.[2];
+  if (frValue) return FRENCH_NUMBER_WORDS[frValue.toLowerCase()] ?? Number(frValue);
   // "Sex döda i flygolycka" / "To omkom" / "3 personer døde". Nordic number words stay apart:
   // "to" or "sex" read as numbers would break English text ("left to rot").
   const nordicNum = '(\\d{1,4}|' + Object.keys(NORDIC_NUMBER_WORDS).join('|') + ')';
   const nordic = text.match(
-    new RegExp(`(?<![\\p{L}\\d])${nordicNum}\\s+(?:personer\\s+|mennesker\\s+|människor\\s+)?(?:döda|dödade|døde|omkom\\w*|omkomne|drept|dræbt|dræbte)(?!\\p{L})`, 'iu'),
+    new RegExp(`(?<![\\p{L}\\d])${nordicNum}\\s+(?:personer\\s+|mennesker\\s+|människor\\s+|piloter\\s+|pilotene\\s+|piloterna\\s+)?(?:döda|död|dödade|døde|omkom\\w*|omkomne|drept|dræbt|dræbte)(?!\\p{L})`, 'iu'),
   );
   if (nordic?.[1]) return NORDIC_NUMBER_WORDS[nordic[1].toLowerCase()] ?? Number(nordic[1]);
   // "matou cantor Rick e outros 4" / "killed the pilot and 3 others"
@@ -94,7 +117,8 @@ export function extractFatalities(text: string): number | undefined {
     const aboard = text.match(new RegExp(`\\b${num}\\s+(?:people\\s+|persons\\s+|passengers\\s+|pessoas\\s+|ocupantes\\s+)?(?:aboard|on board|a bordo)\\b`, 'i'));
     return aboard?.[1] ? value(aboard[1]) : undefined;
   }
-  if (/\b(no (?:one )?(?:injuries|hurt|injured)|sem feridos|ningu[ée]m (?:morreu|se feriu)|survive[ds]|sobrevive(?:u|ram|m)?)\b/i.test(text)) return 0;
+  // Only survivors or injuries reported ("injuring 3", "no casualties", "piloto sobrevivente"): no deaths.
+  if (/\b(no (?:one )?(?:injuries|hurt|injured)|no (?:casualties|fatalities|deaths)|injuring \d+|\d+ (?:people )?injured|sem feridos|sem mortos|ningu[ée]m (?:morreu|se feriu)|survive[ds]|sobrevive(?:u|ram|m)?|sobreviventes?|glimpflich|keine toten|aucune victime|sans faire de victimes?)\b/i.test(text)) return 0;
   return undefined;
 }
 
@@ -113,12 +137,14 @@ const PREPOSITIONS = [
   'em', 'perto de', 'próximo a', 'próximo de', 'proximo a', 'no interior de', 'no', 'na',
   'à', 'près de', 'en', 'bei', 'nahe', 'nahe von',
   'i', 'ved', 'nær', 'vid', 'nära', 'utanför', 'utenfor', 'på',
+  '(?:north|south|east|west|northeast|northwest|southeast|southwest|north-east|north-west|south-east|south-west) of',
 ];
 const LOCATION_RE = new RegExp(`\\b(?:${PREPOSITIONS.join('|')})\\s+(?:the\\s+)?(${PLACE})`, 'gu');
 
 const NOT_PLACES = new Set([
   'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday',
   'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+  'jan', 'feb', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec',
   'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
   'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo',
   'the', 'a', 'an', 'o', 'os', 'as', 'um', 'uma', 'ntsb', 'faa', 'cenipa', 'bea', 'aaib', 'atsb', 'tsb', 'bfu',
@@ -213,4 +239,40 @@ export function extractOccurredAt(text: string, publishedAt: Date | undefined, n
   const base = publishedAt && publishedAt.getTime() <= now.getTime() ? publishedAt : now;
   if (/\b(yesterday|ontem|hier|gestern|i går|igår)(?![a-zæøåäö])/i.test(text)) return new Date(base.getTime() - 24 * 3600_000);
   return base;
+}
+
+/** Why an item was kept or dropped: low-cardinality labels for traces and evals. */
+export type Verdict = 'relevant' | 'structured' | 'not_aircraft_crash' | 'off_topic' | 'earlier_year' | 'earlier_month';
+
+export interface Analysis {
+  relevant: boolean;
+  verdict: Verdict;
+  /** Location candidates, from most to least likely (before geocoding). */
+  locations: string[];
+  fatalities?: number;
+  aircraft?: string;
+}
+
+/**
+ * The whole rule-based decision for one news item, without I/O. The scanner and the
+ * evals call this same function, so an eval measures exactly what production does.
+ */
+export function analyzeItem(item: Pick<RawItem, 'title' | 'summary' | 'publishedAt' | 'structured' | 'location' | 'aircraft' | 'fatalities'>): Analysis {
+  const title = cleanTitle(item.title);
+  const text = `${title}. ${item.summary ?? ''}`;
+  let verdict: Verdict;
+  if (item.structured) verdict = 'structured';
+  else if (!isMannedCrash(text)) verdict = isOffTopic(text) ? 'off_topic' : 'not_aircraft_crash';
+  else if (mentionsEarlierYear(title, item.publishedAt)) verdict = 'earlier_year';
+  else if (mentionsEarlierMonth(title, item.publishedAt)) verdict = 'earlier_month';
+  else verdict = 'relevant';
+  const relevant = verdict === 'relevant' || verdict === 'structured';
+  if (!relevant) return { relevant, verdict, locations: [] };
+  return {
+    relevant,
+    verdict,
+    locations: item.location ? [item.location, ...extractLocations(item.location)] : extractLocations(text),
+    fatalities: item.fatalities ?? extractFatalities(text),
+    aircraft: item.aircraft ?? extractAircraft(text),
+  };
 }
