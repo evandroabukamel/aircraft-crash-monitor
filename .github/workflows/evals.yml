@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts  # no install scripts needed to run the evals
 
       - name: Score the PR's dataset (regression gate)
         if: github.event_name == 'pull_request'

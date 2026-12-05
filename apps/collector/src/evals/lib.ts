@@ -186,7 +186,7 @@ export function draftItems(dump: DbExport, size: number, skip = new Set<string>(
     const m = a.occurred_at.slice(0, 7);
     byMonth.set(m, [...(byMonth.get(m) ?? []), a]);
   }
-  const months = [...byMonth.keys()].sort();
+  const months = [...byMonth.keys()].sort((a, b) => a.localeCompare(b));
   const quota = new Map(months.map((m) => [m, Math.max(1, Math.round((size * byMonth.get(m)!.length) / pool.length))]));
   const usedSources = new Map<string, number>();
   const picked: ExportedAccident[] = [];
