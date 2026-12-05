@@ -225,3 +225,111 @@ export function draftItems(dump: DbExport, size: number, skip = new Set<string>(
     };
   });
 }
+
+// ---------------------------------------------------------------------------------------------
+// Syncing with a Langfuse dataset (see cli.ts `pull` and `run`).
+
+/** The fields `pull` reads from a Langfuse dataset item. */
+export interface RemoteItem {
+  id: string;
+  status: 'ACTIVE' | 'ARCHIVED';
+  input?: unknown;
+  expectedOutput?: unknown;
+  metadata?: unknown;
+  sourceTraceId?: string | null;
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/**
+ * Turns a Langfuse dataset item into an eval item. Items made in the Langfuse UI, or added
+ * from an `analyze-article` trace, may lack fields: the title is required (null when missing),
+ * the source defaults to "langfuse", and an incomplete expected output is prefilled from the
+ * current rules and left unvalidated, so a person still has to check it.
+ */
+export function fromRemote(remote: RemoteItem): EvalItem | null {
+  const input = isObject(remote.input) ? remote.input : {};
+  const meta = isObject(remote.metadata) ? remote.metadata : {};
+  const title = str(input.title);
+  if (!title) return null;
+  const evalInput: EvalInput = {
+    title,
+    source: str(input.source) ?? str(meta.source) ?? 'langfuse',
+    ...(str(input.publishedAt) ? { publishedAt: str(input.publishedAt)! } : {}),
+  };
+  const exp = isObject(remote.expectedOutput) ? remote.expectedOutput : null;
+  const complete = exp !== null && typeof exp.relevant === 'boolean'
+    && ['location', 'fatalities', 'aircraft'].every((k) => k in exp);
+  let expectedOutput: EvalExpected;
+  if (complete) {
+    expectedOutput = { relevant: exp.relevant as boolean, location: str(exp.location), fatalities: num(exp.fatalities), aircraft: str(exp.aircraft) };
+  } else {
+    const out = runExtractor(evalInput);
+    expectedOutput = { relevant: out.relevant, location: out.locations[0] ?? null, fatalities: out.fatalities ?? null, aircraft: out.aircraft ?? null };
+  }
+  return {
+    id: remote.id,
+    input: evalInput,
+    expectedOutput,
+    metadata: {
+      ...(meta as Partial<EvalItem['metadata']>),
+      validated: complete && meta.validated === true,
+      note: str(meta.note) ?? (remote.sourceTraceId ? `Added from trace ${remote.sourceTraceId}` : ''),
+    },
+  };
+}
+
+export interface PullResult {
+  dataset: EvalDataset;
+  added: string[];
+  updated: string[];
+  /** Local item validated, remote different: kept local (use --force to take the remote one). */
+  conflicts: string[];
+  /** Archived in Langfuse: left in the file, listed so a person can decide. */
+  archived: string[];
+  /** Remote items without a title: skipped. */
+  invalid: string[];
+}
+
+const same = (a: EvalItem, b: EvalItem) =>
+  JSON.stringify([a.input, a.expectedOutput, a.metadata.validated]) === JSON.stringify([b.input, b.expectedOutput, b.metadata.validated]);
+
+/**
+ * Merges Langfuse items into the local dataset. A validated local item is ground truth: a
+ * different remote copy never replaces it unless `force` is set (the person edited it in the UI
+ * on purpose). Nothing is deleted.
+ */
+export function mergeRemote(local: EvalDataset, remote: RemoteItem[], force = false): PullResult {
+  const items = [...local.items];
+  const index = new Map(items.map((item, i) => [item.id, i]));
+  const result: Omit<PullResult, 'dataset'> = { added: [], updated: [], conflicts: [], archived: [], invalid: [] };
+  for (const r of remote) {
+    if (r.status === 'ARCHIVED') {
+      if (index.has(r.id)) result.archived.push(r.id);
+      continue;
+    }
+    const item = fromRemote(r);
+    if (!item) {
+      result.invalid.push(r.id);
+      continue;
+    }
+    const at = index.get(r.id);
+    if (at === undefined) {
+      index.set(item.id, items.push(item) - 1);
+      result.added.push(item.id);
+      continue;
+    }
+    const current = items[at]!;
+    if (same(current, item)) continue;
+    if (current.metadata.validated && !force) {
+      result.conflicts.push(item.id);
+      continue;
+    }
+    // Keep local-only metadata (e.g. what the database stored) under the remote values.
+    items[at] = { ...item, metadata: { ...current.metadata, ...item.metadata } };
+    result.updated.push(item.id);
+  }
+  return { dataset: { ...local, items }, ...result };
+}

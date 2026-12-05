@@ -160,8 +160,9 @@ is sent. No LLM is involved, so traces carry no tokens or costs.
 The extractor has an eval dataset of real titles validated by hand,
 [`apps/collector/evals/accidents.json`](apps/collector/evals/README.md). `npm run eval -w @aobtd/collector -- run`
 scores the current rules on it (precision/recall of the relevance filter, accuracy of location,
-fatalities and aircraft, precision per source) and, with the keys set, records the run as a
-Langfuse experiment. See [apps/collector/evals/README.md](apps/collector/evals/README.md).
+fatalities and aircraft, precision per source). With the keys set, `push` and `pull` keep the
+file and the Langfuse dataset `aobtd-extractor` in step (items can be added in Langfuse, also
+straight from a scan trace), and `run` scores the Langfuse dataset as an experiment linked to its items. See [apps/collector/evals/README.md](apps/collector/evals/README.md).
 
 The Langfuse agent skill ([langfuse/skills](https://github.com/langfuse/skills), MIT) is installed in
 `.claude/skills/langfuse` for Claude Code sessions in this repo.

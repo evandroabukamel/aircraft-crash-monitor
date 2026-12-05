@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { draftItems, evaluate, loadDataset, scoreItem, type DbExport, type EvalItem } from '../src/evals/lib.js';
+import { draftItems, evaluate, fromRemote, loadDataset, mergeRemote, scoreItem, type DbExport, type EvalItem, type RemoteItem } from '../src/evals/lib.js';
 
 const item = (title: string, expected: EvalItem['expectedOutput'], source = 'bbc'): EvalItem => ({
   id: title,
@@ -57,5 +57,46 @@ describe('the dataset file', () => {
     const ds = loadDataset(fileURLToPath(new URL('../evals/accidents.json', import.meta.url)));
     expect(new Set(ds.items.map((i) => i.id)).size).toBe(ds.items.length);
     for (const i of ds.items) expect(Object.keys(i.expectedOutput).sort()).toEqual(['aircraft', 'fatalities', 'location', 'relevant']);
+  });
+});
+
+describe('Langfuse sync', () => {
+  const expected = { relevant: true, location: 'Austin', fatalities: 2, aircraft: null };
+  const local = { name: 'aobtd-extractor', description: '', items: [
+    { ...item('Small plane crashes near Austin, killing 2', expected), id: 'acc-1' },
+    { ...item('Avião cai em Ubatuba', { relevant: true, location: 'Ubatuba', fatalities: null, aircraft: null }), id: 'acc-2', metadata: { validated: false } },
+  ] };
+  const remote = (id: string, over: Partial<RemoteItem> = {}): RemoteItem => ({
+    id, status: 'ACTIVE', input: { title: 'Small plane crashes near Austin, killing 2', source: 'bbc' }, expectedOutput: expected, metadata: { validated: true }, ...over,
+  });
+
+  it('adds new items and never overwrites a validated one without --force', () => {
+    const changed = remote('acc-1', { expectedOutput: { ...expected, fatalities: 3 } });
+    const r = mergeRemote(local, [changed, remote('ui-1', { input: { title: 'Helicopter crashes in Ohio' }, expectedOutput: {}, metadata: {} })]);
+    expect(r.conflicts).toEqual(['acc-1']);
+    expect(r.dataset.items[0]!.expectedOutput.fatalities).toBe(2);
+    expect(r.added).toEqual(['ui-1']);
+    expect(mergeRemote(local, [changed], true).dataset.items[0]!.expectedOutput.fatalities).toBe(3);
+  });
+
+  it('updates drafts, keeps local metadata and skips archived or untitled items', () => {
+    const r = mergeRemote(local, [
+      remote('acc-2', { input: { title: 'Avião cai em Ubatuba', source: 'bbc' }, expectedOutput: { relevant: false, location: null, fatalities: null, aircraft: null } }),
+      remote('acc-1', { status: 'ARCHIVED' }),
+      remote('x', { input: {} }),
+    ]);
+    expect(r.updated).toEqual(['acc-2']);
+    expect(r.dataset.items[1]!.expectedOutput.relevant).toBe(false);
+    expect(r.archived).toEqual(['acc-1']);
+    expect(r.invalid).toEqual(['x']);
+    expect(r.dataset.items).toHaveLength(2);
+  });
+
+  it('prefills an incomplete item (e.g. added from a trace) and leaves it unvalidated', () => {
+    const it = fromRemote({ id: 't', status: 'ACTIVE', input: { title: 'Small plane crashes near Austin, killing 2' }, metadata: { validated: true }, sourceTraceId: 'abc' })!;
+    expect(it.expectedOutput).toEqual({ relevant: true, location: 'Austin', fatalities: 2, aircraft: null });
+    expect(it.metadata.validated).toBe(false);
+    expect(it.metadata.note).toBe('Added from trace abc');
+    expect(it.input.source).toBe('langfuse');
   });
 });

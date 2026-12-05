@@ -61,7 +61,7 @@ A full backfill takes ~1.5 s per Google News request; run it in the background a
 | `backfill.ts` | Historical runs: replaces `when:2d` in Google News URLs with 10-day `after:/before:` windows |
 | `worker.ts` / `index.ts` | Cloudflare cron (every 5 min) + `/mcp` behind `MCP_TOKEN` / Node stdio or `--http` |
 | `tracing.ts` | Langfuse/OpenTelemetry setup; off without `LANGFUSE_*` keys. Scanner spans: `scan-source` > `fetch-feed`, `analyze-article` > `geocode-location`. Keep these names stable (dashboards and evals filter on them) |
-| `evals/` | `lib.ts` scorers + `cli.ts` (`draft`, `run`, `push`); dataset in `apps/collector/evals/accidents.json` |
+| `evals/` | `lib.ts` scorers + Langfuse merge, `cli.ts` (`draft`, `run`, `push`, `pull`); dataset in `apps/collector/evals/accidents.json`, mirrored to the Langfuse dataset `aobtd-extractor` |
 
 Normal scans ignore items older than 7 days (`MAX_AGE_DAYS`). Backfill passes `since`.
 
