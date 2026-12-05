@@ -1,0 +1,816 @@
+{
+  "name": "aobtd-extractor",
+  "description": "News titles about aircraft crashes, validated by a person. Ground truth for extract.ts.",
+  "items": [
+    {
+      "id": "acc-11",
+      "input": {
+        "title": "Queda de avião com piloto sobrevivente no interior de SP: veja o que se sabe sobre o acidente - G1",
+        "source": "cenipa",
+        "publishedAt": "2026-01-09T08:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "São Paulo, Brasil",
+        "fatalities": 0,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "11",
+        "url": "https://news.google.com/rss/articles/CBMi8AFBVV95cUxQMFUxSDFMT2J6X1lDaWh6Yk1SZkk1VUVBZjkzVlRzSGtyekk4WjBxY0NtSm96SVhZenBiQnoxV3FKR0NUVVBoRkRHdU5ZeVBJbUVQUl9YSENNMURaRWxXMzFXMHh4Rndld0Zma3ZLSmhTcUo3MGIyOXc5NWpRYXJwN0pFVHpEcmV0S2oycUhLRmFqR2xnbTJIa0R5aWh4cktBb0hQanB5SGc1T2hJQVF2dGxFSjdNUDVBeEZ0Q0VsdVdWNnV5eEZTWlE5VWFla25McnVNNjRnQkR6QnNCV0dxUnphTjZPemUzMkkwZW1kNlDSAf8BQVVfeXFMTk1vZl85cW9wNG1SeHROb2ptMEtCUWFfVGVkWDM1aVpYc1ZFRmdvajYxN0FuWWEteDI3ZXVvRkllUDlybTRmeEJ3SkdEREVzOTJLVXRpM3dqN05BY2hWQVlJTDJSRzBTSFpOZXVmUGpoV0RrN0J3UmJxLUQzN2c4eXhjUmFlQnJwcHRIV0ZWM2NsRnJ0QjNSUm1vOVJjSFVwVkNJTG9vQ0VLdmNyZ3VIRVRWbDBwampUbGRnZDN6ZXBhajk3NGRkc19fYWdFRUFZQjM3eUVxOEhrWk1wR2d2TWhpa2xiVUZnbmNTSHVsWWJnRmFOWnJvcW5tS2tGdG9N?oc=5",
+        "stored": {
+          "location": "São Paulo, Brasil",
+          "country": "BR",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-01-09T08:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-60",
+      "input": {
+        "title": "Plane crash in Colombia kills 15, including politician - Reuters",
+        "source": "reuters",
+        "publishedAt": "2026-01-28T08:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Colombia",
+        "fatalities": 15,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "60",
+        "url": "https://news.google.com/rss/articles/CBMisgFBVV95cUxNbEFqQVBkNl9LZEtKenh0aTdvUUJMTTkxY2tidDJkUWZwMkg4LVZGeW85c2ZOQWRoSkVxdC1uTmNqX2xUVi1lMWxGaFpnck5lNktPVGhtUmNwVVgtS05BN1Vad2Q3ZFYwVkIxN09wU0ZhZHo3bHk5ZzVScUNPZFM3WVpNTGFaLURlRGxLV0tsYnUtMzVIbVlOWWdBOEx2U0NCUTRzSVY0b0VfUFUxSUdmamVR?oc=5",
+        "stored": {
+          "location": "Colombia",
+          "country": "CO",
+          "fatalities": 15,
+          "aircraft": null,
+          "occurredAt": "2026-01-28T08:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-79",
+      "input": {
+        "title": "NTSB releases preliminary report on deadly plane crash near Emmett that killed two men - KTVB",
+        "source": "ntsb",
+        "publishedAt": "2026-02-18T08:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": false,
+        "location": "Emmett",
+        "fatalities": 2,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "Follow-up (NTSB preliminary report). Decide: are report articles relevant? They get the publication date, not the crash date.",
+        "accidentId": "79",
+        "url": "https://news.google.com/rss/articles/CBMi-wFBVV95cUxNYk52dkZrZldBQnc0UmU3S2pBeHl5ZXhTTHdWbEhmVjlIY1lFR2FOWUl0aXhQNTVwRFdHMS1ZVTV1ak5MRk96ZURfUUVsYVRHRXR2Tm04X0tuRnBFTmpJOTZOYUdvZk5Cc2I1VmxIcXM0VzhLTHFfX3kxYnU2dVlBV2lwWG5YRlhjdnp0MTAxS0VrdVVJdktZUjM1SndWLWlMZGNCVlQ5bS1iVHQ1RDE0Wk1zeG1FNjY2NHBCcjFTYU0wQ2hkV25aa0NyT01CTFpHV1ZzSHdpbTR4RkFheU55VnpZbWszSU54U1Uxd3Q3SGdKTXhoUGNpX1g1Yw?oc=5",
+        "stored": {
+          "location": "Emmett",
+          "country": "US",
+          "fatalities": 2,
+          "aircraft": null,
+          "occurredAt": "2026-02-18T08:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-152",
+      "input": {
+        "title": "Small plane strikes homes in Phoenix and crashes nose-down next to backyard pool, injuring 3 - AP News",
+        "source": "ap",
+        "publishedAt": "2026-03-04T08:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Phoenix",
+        "fatalities": 0,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "152",
+        "url": "https://news.google.com/rss/articles/CBMijgFBVV95cUxPN2tsYkYwdU9sNGQ0R2JGMHo4MDB6Z1VEN0U4YkJqdDRBelA0NDFLbURaOUJRT2d1ZnAxVi05UHNyTWJGd0ZybW9ucGFDeU9kUXMwTkRISzlIaV9OYmQ0S2dBbGg5WkNhaFMtNU1sYlBlUk9xZ3ZmZlpXck1SRUtJSjh4TWhnQmdrZUthUTh3?oc=5",
+        "stored": {
+          "location": "Phoenix",
+          "country": "US",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-03-04T08:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-177",
+      "input": {
+        "title": "UPDATE: 3 dead, 2 injured in Kalalau Beach helicopter crash, Kaua‘i police say - Kauai Now",
+        "source": "tsb",
+        "publishedAt": "2026-03-27T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Kalalau Beach",
+        "fatalities": 3,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "177",
+        "url": "https://news.google.com/rss/articles/CBMi5gFBVV95cUxQZlNPVWdCci0xdElDZ3V4X3BGLUVCQjdCcDVyc3Iyb2xwcFBPdk4zZmVqQnlxd056anp5M3ZMNzRfbkdLZmtXTjFiNTVwSHczZzN6LWdBbDJXR19FTllidGxBeW82XzhLSUpEZkNZN3Fwb1hnV2o2TXc5WndkX0NwaDNDcmNBWkkySms0LVVSOFNXSlhyWE5XS1VLV1FEMlVsVE9YOUNXQXp3U0lHT19FNXpKVTlGV2c3dlhKclg5WjE0UWRuQjVwbjYyQ19UMWxNNUJBYjBRQWttNk1GMjBEQTJ3eTI0Zw?oc=5",
+        "stored": {
+          "location": "Kalalau Beach",
+          "country": "US",
+          "fatalities": 3,
+          "aircraft": null,
+          "occurredAt": "2026-03-27T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-214",
+      "input": {
+        "title": "Light aircraft crashes into field in NSW Illawarra region - ABC News & Headlines – Australian Broadcasting Corporation",
+        "source": "atsb",
+        "publishedAt": "2026-04-02T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "NSW Illawarra",
+        "fatalities": null,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "Location could be \"Illawarra, New South Wales\".",
+        "accidentId": "214",
+        "url": "https://news.google.com/rss/articles/CBMingFBVV95cUxQRjFVUWNpMXNaczk3cXBtZndCVkU3aXpRUFFFSUNPSk9FZHB3bG5DOVR5cVZiUHVSYWhvZlZHbmR3bEliNTV0TjdqMk1CTHNYMkk4cUdhMlJEZTZ2ejFHM1Z5bFdCa2F4bVNjaTRtQXdvRFd0V3dsM2ZKQVh1UzYtc3E4eHJudnNiRk51ZDlfd1ZLLUNpX0R0UjdhY1BiQQ?oc=5",
+        "stored": {
+          "location": "Illawarra, New South Wales",
+          "country": "AU",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-04-02T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-237",
+      "input": {
+        "title": "4 killed in fiery plane crash near South Carolina airport - WBTV",
+        "source": "faa",
+        "publishedAt": "2026-04-20T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "South Carolina",
+        "fatalities": 4,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "237",
+        "url": "https://news.google.com/rss/articles/CBMikAFBVV95cUxNR05JQkFoSEQzS0ZaWEFuaUZNVXpCeU1FaUJLVEZIQ2NxUkoxLTB3MW9MSnNVNUZpTW1sT24xVVYtbEVpT091dlIzWEtRbUowNWY3TVVIRVdjV2RMWU9ydEFwb055VmZFel9YYmlPOE5YU0JKTnZpaEhQdVJfUG16SjZzNV9aZU9FcUdaT2l2ZF8?oc=5",
+        "stored": {
+          "location": "South Carolina",
+          "country": "US",
+          "fatalities": 4,
+          "aircraft": null,
+          "occurredAt": "2026-04-20T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-138",
+      "input": {
+        "title": "Une enquête de sécurité ouverte après le crash à basse altitude d’un hélicoptère lors d’un épandage en Loire-Atlantique - Ouest-France",
+        "source": "bea",
+        "publishedAt": "2026-05-05T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Loire-Atlantique",
+        "fatalities": null,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "138",
+        "url": "https://news.google.com/rss/articles/CBMirgJBVV95cUxObzBpY0o0SkFuTzhhSnB4aHhIUnlCR2hMdEgtNWtBeEdISTJCLWVDU04zR2U5NU8zaUNpRi1iS3BabkhfLTlJWVpkNXUwYTBnamxZZ0syeEs0Y09JSGRqWjNtMF95ZnZyVml6cUQ5N0tMem5IZUZRcFF0bFBPRkZtUy1sNU9ieEFuS2NHVTVHb1kyekFTaWw5MzVzQXJJaHV0b3g2ZTFNRXVrc25GQkFkUV9ZdDRpbDZxbEVOQ25FSUdLOXgyMFNrQlZjWXJwYjRpeExfZ1ItUDBvcWZMTW5BblNocjRndHV6VkFpaEVJTUxBQ0ZTbFk2eExqUXNqSjNxV1FZRk04YmxLRTZ4LUJwUzNabVBkTk1zSEtIWFE1V2huSkx0bFhxOTAxcC04QQ?oc=5",
+        "stored": {
+          "location": "Loire-Atlantique",
+          "country": "FR",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-05-05T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-919",
+      "input": {
+        "title": "Training aircraft crashes in Baramati months after Ajit Pawar plane accident; no casualties - The Indian Express",
+        "source": "indian-express",
+        "publishedAt": "2026-05-13T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Baramati",
+        "fatalities": 0,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "Suggestion: fatalities=0 (\"no casualties\").",
+        "accidentId": "919",
+        "url": "https://news.google.com/rss/articles/CBMisAFBVV95cUxNUWxJYXU4YWE3eDVESXBZQzJUd19jX2R0Mmh5SGZVVkZUYXpuYWdERzZBTXV4SjBlYl9jTjE1eHlXZ3ktZzZ5ZHd4N192R3VBN2RWNi16cHR5YnZwU2cwb2dBc1lzZEVtdHNqV2Y5bXBNckprcU9pUUw2MUxzWENzUW1xWDA3SWo4V1M2MzdBejZGMlNLVmxxeE55aU5Oa0pDeUVBVFR3ZVpiRUUzaFIzRdIBtwFBVV95cUxPNklEWFN6YXh1N01ob0FBZll6bzVLTzEwRXFLZzhmbDFLZDFkMVR1d2tVenVGNV94SlJ0Y3c5bmd3TjMtd0xwYWtmYnpZM2JJdUI5Y1huQXNpZzNsMFFXSXM0eXRfNUxEYmhxRF9QQzZqdWZ1WkdwS1ZMNXB1cEZPVHFTZnhEd0hZWXZ1NmFPSFV5UVVMX2tqQ1dLdDc2UUtqWGlvRzhRdEFQYVFZTUc0dFN3a3BGSkk?oc=5",
+        "stored": {
+          "location": "Baramati",
+          "country": "IN",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-05-13T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-904",
+      "input": {
+        "title": "Trump responds to US helicopter crash near Hormuz, claims Iran deal close - South China Morning Post",
+        "source": "scmp",
+        "publishedAt": "2026-06-09T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Hormuz",
+        "fatalities": null,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "904",
+        "url": "https://news.google.com/rss/articles/CBMi0gFBVV95cUxNa1JWNWhHM1FLR1hsSGQ1YW1sdlBwMm9Zd2NwTU53MlhvN2x2aWc5VE81UXVNSkp0dERzNXJWXzRGblhMczUweWRhZFU3U0VuUkdJQmVObHpoVjA4QlVqbHFocnBiWEViZW5Nb2dVZHJiUlZ6UnN4Qng3TWxfeWJsdzUxelhpekJra3c5N3o5YUxPNzF4Nlg4VmtFZ2pDNnE0bERWY0FhZGJrMllxRThfYk5FblBoVmVsb2hXOUVYMzlodVJBRUlsZk01c1ZXSGtVcmfSAdIBQVVfeXFMT1RDVUVkaldRbWpmRGstZ2wzUU1yOXFYNmFobHRJcGpDYzZsQURzdkppZHA3SHltdjJLRk9wYTFoWWswUWtzeWN2ZEtRUEd0T20xQktCckZlWEptV19VMlFWclFIRVMwRWd2WUdjczRTOHdLc0d5c0plckV5djlqUEN1bTU2QllKZWE3a0hVNURYU0cwV3FLYkVJT0JxcG1xMmY1aFdvUGdvRnpacEVyV19NOGUtaWxtLWk1RFA0MGJsamVKcHkzQW01RjVFN0xHN0t3?oc=5",
+        "stored": {
+          "location": "Hormuz",
+          "country": "OM",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-06-09T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-939",
+      "input": {
+        "title": "Pilot body writes to DGCA, PMO objecting to possible interim report into Ahmedabad plane crash - The New Indian Express",
+        "source": "aaib-india",
+        "publishedAt": "2026-06-05T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": false,
+        "location": "Ahmedabad",
+        "fatalities": null,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "Suggestion: relevant=false. Follow-up on the Air India crash in Ahmedabad (June 2025).",
+        "accidentId": "939",
+        "url": "https://news.google.com/rss/articles/CBMi3AFBVV95cUxOd1ZCMU1RYTJCbTVGMmRleXF5RVhmd2IzRnVHak5LQi1TMGNWNGw4ZHJzRHFTYy1BeENybTJfclB4MFpFVWtieXhkM3h2azRTOGxJaEJ1YUd3ZUp0SzZZTmZnOVlVYTRCUEpTbUJ6ODdXaTRKVW1hOGhXTU11V010ZnBoNTRkX3pTWW8yeWZ0X0h4WUJuZW1JX21DcF9XSUtpbGFtVkZVYURQZ25DMFgtMHhFSlZDYTRVdzA1dFM4MFctTWZLVS00NDdpTTl4bWNTd1p1WXB1U1VodG1G0gHqAUFVX3lxTE5XYlFGV1kzQTVDS3d0NkFmQXhhU05JbVhTVTNQdV9lV05TOFk3cUFRT3pOR0Fab1hlSDBNY01wY0FYanBoeUN2ck9HN2htQ3FEWVBGN29iMjRxUlhubE5fUGN3Q1cwcHo4T2paV0wxbk1NeFo3eVl0M2FfQzBHbV82eTVaTEZnOUdvZFVIZHZYVWpSdTk1UHJfNWRBQ080c2FrQjFfSXVaT2pNS01adExLZjBONF9zU0RCOUV2NEJScHdnMDdRZVlJRXNxREdqZk5HQ2xFcklrRWRjQ3M4VDJoQ2xEWFJ1allzQQ?oc=5",
+        "stored": {
+          "location": "Ahmedabad",
+          "country": "IN",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-06-05T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-956",
+      "input": {
+        "title": "22 killed as army helicopter crashes in Pakistan - Xinhua",
+        "source": "xinhua",
+        "publishedAt": "2026-06-11T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Pakistan",
+        "fatalities": 22,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "956",
+        "url": "https://news.google.com/rss/articles/CBMifEFVX3lxTE9jX1JFbUpFSXA3VVpOQkdOdUdUcmNQSDBTXzNLZFBoanZQTG9GREdXd2R2YThoQmZ4YkdQMXFidTlHRW13UnpoSVFCbUNnbTZiWjVCTXVsRW5FSWx1dkhOVEVIY1hEUjFCdjNtcEtJNDR5U1NOVjh5OTg2aEk?oc=5",
+        "stored": {
+          "location": "Pakistan",
+          "country": "PK",
+          "fatalities": 22,
+          "aircraft": null,
+          "occurredAt": "2026-06-11T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-283",
+      "input": {
+        "title": "Glimpflich ausgegangen: Was war die Ursache für den Flugzeug-Absturz in Föhren? - Volksfreund",
+        "source": "bfu",
+        "publishedAt": "2026-07-17T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Föhren",
+        "fatalities": 0,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "Follow-up asking about the cause; \"Glimpflich ausgegangen\" = ended without serious harm (fatalities=0?).",
+        "accidentId": "283",
+        "url": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxOMlQ0LS1razctcjg2S1d3bnV5VW41Qk5KRTlIaHVEVW5UVy04UXFBR2tWbm9rdnZpQzZvb0hMcFJiVl9CT1lqejd1S3dGTDVoMmQtNmdPRFBxdjFxcWlBbkJZa3VDMFNYWXg3LS1QZ3REV0hzU1JJZmx3VWtyYVBscS1BdkxOb3duTE51WHkxMDJuTHdjVnh5SHZTLXh6TFV0ay03OXJBZDJvNzYxaWMyTllIaHpqZ1RfbjFB?oc=5",
+        "stored": {
+          "location": "Föhren",
+          "country": "DE",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-07-17T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-36",
+      "input": {
+        "title": "Queda de avião da Voepass em Vinhedo: Cenipa aponta distração de pilotos, segurança frágil e falha da Anac; entenda - ACidade ON",
+        "source": "cenipa",
+        "publishedAt": "2026-07-08T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": false,
+        "location": "Vinhedo",
+        "fatalities": null,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "Suggestion: relevant=false. Follow-up on the Voepass crash of August 2024 (old accident, stored with a 2026 date).",
+        "accidentId": "36",
+        "url": "https://news.google.com/rss/articles/CBMi7wFBVV95cUxOS0ZZaTdLWDNKVHd3Vm56bHdhbkR0UHBnSUFHMWhkaTZVV2gzU1p1TWp3OFUyd3JDelFlN0x0cEItY0hnYXV2OEluVjNINkdZMnR5VWEyTk0yU05EMGRoTUhVcE9lNFdnNjdieHRIZW5qbXVtV0dJLURKQ0VqNERuS0dkQU52ckh5Nk1tQTNYQTBwTzk5OTVUNlA2bGxwTDJmWmtCNWR6UmtCeTFDZUtQUV9sdzBpdFZlZ2VxVFRhR25rRDZKT05ZZ1ZpMEtOdVBxcUQyYUlMNUE1dUdmSElMdTc4T3FWV0tLMFdxWXBZQdIB9AFBVV95cUxQRDdaWkQ3QjFtZnhNWlctNWZGVzhoRUxZaF9yOGFHSDYzVndVYnNJeEZweWZ0VG1sQUNVTFhRMVdCNzlHeWhUX3NVVFd5Vl9uVkxXeXAtZTgtVy1Ga1h3ck9lSGJEclNDMHhidmg2cFdJMWYydEF3UW1OUUFFdVJ1YzJlcWtET0QyeXZOYzhUd2lDNzdpNWg5MFBOTTRqV0dCc3VWRGNJRDEzLUJHQTRSbXdsVzhuUU5oVVo0d3pMcnN3ZFdISFZEa3lvV1VHYTlHT1JuTTIyWGNGMFY5QlJsNjZhbWRnQ2RfOEQtdUtPQ2FXdGRV?oc=5",
+        "stored": {
+          "location": "Vinhedo",
+          "country": "BR",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-07-08T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-927",
+      "input": {
+        "title": "Segelflygklubben i Karlstad sörjer medlem efter olyckan - SVT Nyheter",
+        "source": "svt",
+        "publishedAt": "2026-08-05T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Karlstad",
+        "fatalities": 1,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "Same accident as acc-948 (glider crash in Karlstad) but stored as a separate accident.",
+        "accidentId": "927",
+        "url": "https://news.google.com/rss/articles/CBMinwFBVV95cUxQSXkwZ1llZHRvUEUweWNqUDlobWp4Tm5zQnZCZkNJeGFIUnZUSHVkcFI5WEEtRkhEREFScWJmQlp1cXF0VWdwWC1ieUpwOFhyNEtJQzhmZ0xBMTBIUzZubXUyMlFOOUxNUVJLMXFyUzUtX2Q1MVdCUXoxMzdEWl9RcktwNmdpR19hTlZpVTJiR2VEeHBIdm90Z1JKSGZMUlE?oc=5",
+        "stored": {
+          "location": "Karlstad",
+          "country": "SE",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-08-05T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-948",
+      "input": {
+        "title": "En död efter flygolyckan i Karlstad: ”Det är tungt” - Aftonbladet",
+        "source": "shk",
+        "publishedAt": "2026-08-01T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Karlstad",
+        "fatalities": 1,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "Suggestion: fatalities=1 (\"En død\" = one dead).",
+        "accidentId": "948",
+        "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxOaEUtUjFzSGtSenFNZVhWQVJRZ0FSTS01UTJPRE1WSzhZR2dvVzdUbGlNdW83YVhTMElTcDBaQWFEcXZheTl1MlJ1R0pncVNIREFjUEpHUVItdjc3bHhVWnFRT193UVU3bW1hbXpqekJtNUV5c3dFWDllNG9UZW1yNFdrazlzb0ZXckFMaF9JSVo0Zncta0l3?oc=5",
+        "stored": {
+          "location": "Karlstad",
+          "country": "SE",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-08-01T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-929",
+      "input": {
+        "title": "Engine shutdown caused fatal Army helicopter crash in Feb.: military - Yonhap News Agency",
+        "source": "yonhap",
+        "publishedAt": "2026-09-10T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": false,
+        "location": "Gapyeong County, South Korea",
+        "fatalities": null,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "Suggestion: relevant=false (follow-up on a February crash, published in September); if kept, location is wrong (\"Feb\").",
+        "accidentId": "929",
+        "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE5UWVd0ZGJyaGhHQnhZdy1uVi1UWFhNOGd1Ym5teEZ3czJoNzF4M1hkM3Yzb01BV0RRakhWXy1jb3F0TUlIZGFra0l3SmhmZTh2TkhBRUVqVk1fZw?oc=5",
+        "stored": {
+          "location": "Feb",
+          "country": "NP",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-09-10T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-976",
+      "input": {
+        "title": "To piloter døde da kampfly styrtet under flyshow i Aten – Siste nytt - NRK",
+        "source": "nrk",
+        "publishedAt": "2026-09-05T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Aten",
+        "fatalities": 2,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "Suggestion: fatalities=2 (\"To piloter døde\" = two pilots died); \"Aten\" is Athens.",
+        "accidentId": "976",
+        "url": "https://news.google.com/rss/articles/CBMimAFBVV95cUxPZlNnc1p0WWpPWFdWNWxicV9yNjhnWTZKYmNCN1UwbVZSVnloN05SMzhFRDZ6aWNUSXdHSFJOVWYxUUhtal9mOFVFMkxKSVBraWpnVTFnTjVEd3NQTExlVU5sdHlyYUdZYUtqX0Vuc3dFOFJkQmJpZF8xZzBwamVuVFMtaUtXZ3JmdEUyZlhzN2xSNE5ESTg3eg?oc=5",
+        "stored": {
+          "location": "Aten",
+          "country": "GR",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-09-05T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-977",
+      "input": {
+        "title": "Fire omkom i helikopterstyrt i Canada – Siste nytt - NRK",
+        "source": "nrk",
+        "publishedAt": "2026-09-27T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Canada",
+        "fatalities": 4,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "977",
+        "url": "https://news.google.com/rss/articles/CBMigAFBVV95cUxPbjVSUU45SlQwS1FBMS1BY3NzOVJXenNJRHdtUDVibzVESjd6dGlTSG8xbVZWaHhhTGFaZl9EemZiQW5uYU8xcGNtRkxvcVFrNjVfX3Q3b1JLZjZ0eXRoNGhsLVRPLWZJS01QY080am9RdG92UmJtTTlZUUw0c2M4Xw?oc=5",
+        "stored": {
+          "location": "Canada",
+          "country": "CA",
+          "fatalities": 4,
+          "aircraft": null,
+          "occurredAt": "2026-09-27T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-75",
+      "input": {
+        "title": "Saudi-led coalition says helicopter crash in Najran kills two crew members - Reuters",
+        "source": "reuters",
+        "publishedAt": "2026-10-19T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Najran",
+        "fatalities": 2,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "75",
+        "url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxNbFZiZFozb1RWTzVBbk4wZU8xMHlSeHhuSmhkMi1FSVhqTTZ5U3BMbF9aaU5fVjRpWnI1MkJTMTZscVcxTWM0YnVFRXFWdXQ2SnpSdVNPVm5LR1QzbVhpQjliR3VNZFl4WXhjODUzbjNZRXg0S0l0al80ZDlwdjc5ejFRU0E3NlJBZm1iOWg3VjhybzNLbWpOelQ4ZDZBWTkxS3Y4Rm9MUm9vTjdfYk9iaVRJd29DSDhMUi1KOGZMcDhzZGs?oc=5",
+        "stored": {
+          "location": "Najran",
+          "country": "SA",
+          "fatalities": 2,
+          "aircraft": null,
+          "occurredAt": "2026-10-19T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-111",
+      "input": {
+        "title": "NTSB releases first report into deadly Amazon plane crash at Miami airport - Miami Herald",
+        "source": "ntsb",
+        "publishedAt": "2026-10-01T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": false,
+        "location": "Miami",
+        "fatalities": null,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "Follow-up (NTSB first report). Same question as acc-79.",
+        "accidentId": "111",
+        "url": "https://news.google.com/rss/articles/CBMiiAFBVV95cUxNVnlEUUVYb1VtbkJ2Y0lDLWNHbTNsRXhkV2VPdzc3S09tcUtKTWVXRE45ZXMtNGIwTzNQQWl6cFQtWW12UjgybGZFZXByU3dpdE1fNnE3UDNmU25Kd1lpYnNtV0dzT1JLMWlMRWxHN2FfUmh5c1ZBblUxclpvQkp1bFdoNEJhX3lZ0gGIAUFVX3lxTE5sbUpoLWVRMlU0aWQweHZXdnBoeFNHWWVMRVNRbi05cG1KMy1OUk5JS1JMU0JVZ1E4OENwRENJUTYxRkdpSkRjeFZaem9uOHhMSmpHblVtZXFVd2IwdVoyQTVVY2VfYWNHMTZ4U1daM3B2VTI2dXduMVZRaGd0eDhiRDc2R29ZR1U?oc=5",
+        "stored": {
+          "location": "Miami",
+          "country": "US",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-10-01T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-146",
+      "input": {
+        "title": "Possible \"avarie moteur\", enquête ouverte, précédent... Ce que l'on sait du crash d'avion en Charente-Maritime qui a causé la mort des deux pilotes - BFM",
+        "source": "bea",
+        "publishedAt": "2026-10-02T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Charente-Maritime",
+        "fatalities": 2,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "\"qui a causé la mort des deux pilotes\", 2 fatalities",
+        "accidentId": "146",
+        "url": "https://news.google.com/rss/articles/CBMiqAJBVV95cUxNZUs5Qk1XbjJWMDRTd25sUGVINklYVnhLdXR3LXcwTFBkb1hIakZwRDFOcDVjTG12RFN5SkNoSVNnUUg5SG01dS0zck9RQlQwbFZiZzZja1VVZFl4QTFrc1JYQVlncDZfV0JaVUVyVHVkanZiSWNuUURCSEd2RGNQeXBpUkd5UTlvMkgyRXhxTk1BT0FaMG5TSUxnTUlMMWlTVW9nekxSU1V3ZjB1enY0NXRvTElrQ0lvLW1GaDNmc2FfbnhWbVVTWURGaV9mMGhJOS03WjNRVXBhTEZESWhCdWhPLUVhSzJPbHM0ZHJKWXctRXYzeXlpUU1hR1dTMDZnOVgwSnNRcGJJRGFUQjE1bS1uX1JjTUVCVU1abTMxYnlWTmVyZERROA?oc=5",
+        "stored": {
+          "location": "Charente-Maritime",
+          "country": "FR",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-10-02T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-202",
+      "input": {
+        "title": "2 people killed in small plane crash near Guelph - CityNews Toronto",
+        "source": "tsb",
+        "publishedAt": "2026-10-10T07:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Guelph",
+        "fatalities": 2,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "202",
+        "url": "https://news.google.com/rss/articles/CBMikgFBVV95cUxPLThPQmNHUEYwN3BkNDRtYWhfZVItYURlODhTS2lMeVNZcVZNMWhjVU5HUkFqdE9iMnlOa3hQNUNFcG5yemE5elhCREFwMTlocm9iLUlSZ3dGVXpDWDZZZzRTRy1Cb1ZEY3l4TEJtU1RMTlltbHZlaFVlUWFDSXRUcWRXX3paYzZxVTZvQnNmQmZ4dw?oc=5",
+        "stored": {
+          "location": "Guelph",
+          "country": "CA",
+          "fatalities": 2,
+          "aircraft": null,
+          "occurredAt": "2026-10-10T07:00:00.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-1539",
+      "input": {
+        "title": "Russian military plane crashes killing all 19 on board",
+        "source": "bbc",
+        "publishedAt": "2026-11-17T19:33:55.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Kemerovo",
+        "fatalities": 19,
+        "aircraft": "An-12"
+      },
+      "metadata": {
+        "validated": true,
+        "note": "The title names no place: per the guideline, location=null (Kemerovo came from the article).",
+        "accidentId": "1539",
+        "url": "https://www.bbc.co.uk/news/articles/cw8085rykkmgo?at_medium=RSS&at_campaign=rss",
+        "stored": {
+          "location": "Kemerovo",
+          "country": "RU",
+          "fatalities": 19,
+          "aircraft": null,
+          "occurredAt": "2026-11-17T19:33:55.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-2113",
+      "input": {
+        "title": "Two children among six dead after plane crash off Mississippi coast",
+        "source": "bbc",
+        "publishedAt": "2026-11-25T19:26:44.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Mississippi",
+        "fatalities": 6,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "2113",
+        "url": "https://www.bbc.co.uk/news/articles/c6z74l1017zpo?at_medium=RSS&at_campaign=rss",
+        "stored": {
+          "location": "Mississippi",
+          "country": "US",
+          "fatalities": 6,
+          "aircraft": null,
+          "occurredAt": "2026-11-25T19:26:44.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-10",
+      "input": {
+        "title": "Philippines Says Reported Plane Crash Was a False Alarm; Aircraft N882TP Landed Safely at Butuan - Avi-Go",
+        "source": "faa",
+        "publishedAt": "2026-11-11T02:44:03.000Z"
+      },
+      "expectedOutput": {
+        "relevant": false,
+        "location": "Butuan",
+        "fatalities": null,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "Suggestion: relevant=false. The title says the reported crash was a false alarm and the aircraft landed safely.",
+        "accidentId": "10",
+        "url": "https://news.google.com/rss/articles/CBMic0FVX3lxTE9KSk1rM1dnUm9SWlNIRVRMUWJkWjRFUjdueHlXMXJDMGhmVzZvM0lpMzV2UWhKTHpObWFkTVF4cHJyOVpEa0VYc3hhV3pzbjNjWERzbWw3TE5XQVM5UFZZWVRhWjltQ1lCb2xPR05sZ2h0RjQ?oc=5",
+        "stored": {
+          "location": "Butuan",
+          "country": "PH",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-11-11T02:44:03.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-226",
+      "input": {
+        "title": "Light plane crashes with car near Lilydale Airport, northeast of Melbourne - 7NEWS",
+        "source": "atsb",
+        "publishedAt": "2026-11-10T09:18:17.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Melbourne",
+        "fatalities": null,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "226",
+        "url": "https://news.google.com/rss/articles/CBMirwFBVV95cUxPLWxPcnJJTWpvYzVxWWVvVHJpQ1hqMURNVkpKRC12cWtPUzBkNWJoQzMxNW1HWGxwQjEtaWpRZWl1SUVLc24xLVlUb0hzcGlRMHNaOWxzRXdsLWFkYm9Ca2kyM3JUdDZ1TWdFd25zZzBlT2pFQ0wtd0NqVTExWndCQWVXd2FZZjJWcDE1aHVEQTBCdUFIaFJjNzZfMzIwYzNOUVZYRmxVdldMTTFIQXZ30gG0AUFVX3lxTE5VNEVJV1ZqLUJuUklOSldEeHBvVTdIbWJFR0pjb2dfRHVZSVFVRlBGcE5oRVpqclU3SXRKTk9nZzM3SEY4Yk5wRmpNU1FEYXhiZXVDTmltYmM0WFppUDVralh2MTRNcmJfTEJEcEtXWEx5WmUwWkI3VGpTNUtJLTFNbjNQZFBta3QxZ1l0S2U0VVhfdldBVFkyNjlrV3Rqa2t0UzVhLUNxcy1vZWNOekRrVUV4ag?oc=5",
+        "stored": {
+          "location": "Lilydale Airport",
+          "country": "AU",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-11-10T09:18:17.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-911",
+      "input": {
+        "title": "Indonesian firefighting helicopter crash in Borneo kills 1 - South China Morning Post",
+        "source": "scmp",
+        "publishedAt": "2026-11-08T14:37:11.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Borneo",
+        "fatalities": 1,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "911",
+        "url": "https://news.google.com/rss/articles/CBMiuAFBVV95cUxQYXM1bEFJN25EbGpMV2oyLWVsUXd4Zk44a1RWTkpIN3hCcE5ZNExVMWFRYUZWNGtjZ0tacGM4MEdPVHBnbkdfVjdPSkNFelVkbE5DbGxXUlI2cGY1N3YxUTJpalphdkxyaUNzRXd0ZlNvdEUxNkRxUG83ZEEwSW9rUXJMSklSRUhIMy12b2NFa1dsU2Z4NUtQenB3ZkJrZVJFNjdneDN1bnYzanRkblhpbXFGY2tvVlZo0gG4AUFVX3lxTFBGR2prNlhFV1gwdzhKRmU2WFhSUk1hUUJnSmxFMU9HcEF1R0xzTWV6Z1V5SHp2N2V0QlFDX1VlZUo3b3dJVmhZdkpuVTlwVnRWWG1qOXBHOXF2SGZIcXU0Y1dfandEdWlicFgzM0ozRVNLenBKSVZ2N0EzQ09HM05fWU5PZXdfVGdpSlpibzFvb0ptV0dTdVNVX1dldkhFcFhVQl9sNjBDLUhDRlJyYXBBLUp3R2ZudG0?oc=5",
+        "stored": {
+          "location": "Borneo",
+          "country": "MY",
+          "fatalities": 1,
+          "aircraft": null,
+          "occurredAt": "2026-11-08T14:37:11.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-2118",
+      "input": {
+        "title": "Fly styrtet i hus i Texas – Siste nytt - NRK",
+        "source": "nrk",
+        "publishedAt": "2026-12-03T00:57:12.000Z"
+      },
+      "expectedOutput": {
+        "relevant": true,
+        "location": "Texas",
+        "fatalities": null,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "",
+        "accidentId": "2118",
+        "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE43Tm82RXlkUGJfOUFsWGtzbFQ0U3JNczE2YS1NVldUX1lpZkJTVlE4b1BWQUlHQVVHNDRpZk5mRjhKVC0wVklGRnZGbjM2VXp6dkszUlF5dkcwc3RZdmgyeFBpMnhpUFNKYjlBcXVERUc?oc=5",
+        "stored": {
+          "location": "Texas",
+          "country": "US",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-12-03T00:57:12.000Z"
+        }
+      }
+    },
+    {
+      "id": "acc-1",
+      "input": {
+        "title": "Corpos de vítimas de queda de helicóptero em SC são liberados; Corpo do cantor Rick, da dupla com Renner, será velado em Sorocaba - Portal OZK - JORNALISMO DE VERDADE!!! - Portalozk.com",
+        "source": "cenipa",
+        "publishedAt": "2026-11-11T08:00:00.000Z"
+      },
+      "expectedOutput": {
+        "relevant": false,
+        "location": "Santa Catarina, Brasil",
+        "fatalities": null,
+        "aircraft": null
+      },
+      "metadata": {
+        "validated": true,
+        "note": "Follow-up (bodies released) from a sensational outlet (Portal OZK) that came in through the CENIPA search.",
+        "accidentId": "1",
+        "url": "https://news.google.com/rss/articles/CBMijAJBVV95cUxPanJ4WHBPYkVxSmo5ay13NU4wNWNKYjNrNElOYUZYd0RjSm5rNUt1cC1sY1Y0OGs4T1lXSmNrSE5EUWpOR1N5Q0tDX0NRS0ZEejRyT2ZLdEtlcDcwLW9zUkxaSk1jc1l1MC05SGpEbHdoYWFaRS1JcV9DeEFQVm5vWmNNVlVGMTFtNHNUM3ZoX2JjS1RVdXZZVzNJUUZDYjB0dm9jRjJwRjZNUkI2cnpKQVVEb2M4ek16d2NHREd3ZnV4MER2QV9RdExMcXA3MTVVVDQ4U19EcnJURDFiTXdrbWRScDRPcVRCc3BvQk11V3ZrSlNacEhLdHpyYzFVVG1qdWZKMVp6Y09sbFlp?oc=5",
+        "stored": {
+          "location": "Santa Catarina, Brasil",
+          "country": "BR",
+          "fatalities": null,
+          "aircraft": null,
+          "occurredAt": "2026-11-11T08:00:00.000Z"
+        }
+      }
+    }
+  ]
+}
