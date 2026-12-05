@@ -3,12 +3,12 @@
  * without them, @langfuse/tracing falls back to OpenTelemetry's no-op tracer, so the scanner's
  * observations cost nothing and nothing leaves the process.
  *
- * Works on Node and on Cloudflare Workers (nodejs_compat): a BasicTracerProvider registered only
- * for Langfuse (it doesn't touch the global OTel provider) and an AsyncLocalStorage context
- * manager so nested observations find their parent. Short-lived runs must call `flush()`.
+ * Works on Node and on Cloudflare Workers (nodejs_compat): a BasicTracerProvider (registered for
+ * Langfuse and globally) and an AsyncLocalStorage context manager so nested observations find
+ * their parent. Short-lived runs must call `flush()`.
  */
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
-import { context } from '@opentelemetry/api';
+import { context, trace } from '@opentelemetry/api';
 import { BasicTracerProvider } from '@opentelemetry/sdk-trace-base';
 import { LangfuseSpanProcessor } from '@langfuse/otel';
 import { setLangfuseTracerProvider } from '@langfuse/tracing';
@@ -48,6 +48,9 @@ export function initTracing(env: TracingEnv, opts: { exportMode?: 'batched' | 'i
   const provider = new BasicTracerProvider({ spanProcessors: [processor] });
   context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
   setLangfuseTracerProvider(provider);
+  // Also global: the Langfuse experiment runner only traces (and links scores to items) when an
+  // OpenTelemetry provider is registered globally.
+  trace.setGlobalTracerProvider(provider);
   current = { enabled: true, provider, flush: () => provider.forceFlush() };
   return current;
 }
@@ -61,5 +64,6 @@ export async function shutdownTracing(): Promise<void> {
   if (!current) return;
   await current.provider.shutdown();
   setLangfuseTracerProvider(null);
+  trace.disable();
   current = null;
 }
