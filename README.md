@@ -254,6 +254,22 @@ npm run eval -w @aobtd/collector -- draft reports/export-2026.json 20   # draft 
   deleted. Commit the updated `accidents.json` so the change is reviewed.
 - **`push`** upserts by id, so it is safe to repeat.
 
+### Daily evaluation (GitHub Actions)
+
+`.github/workflows/evals.yml` runs the evals without anyone starting them:
+
+- **Every day at 09:00 UTC** (and from the Actions tab with "Run workflow"): scores the Langfuse
+  dataset and records a new `extractor-rules` experiment (environment `ci`, release = commit SHA),
+  so precision, recall and F1 can be followed day by day in Langfuse. The result is also in the
+  run's summary.
+- **On every pull request that touches the collector:** scores the PR's own `accidents.json`
+  (nothing is sent to Langfuse) and fails when F1 drops below `MIN_F1` (0.95), so a rule change
+  that breaks validated items can't be merged unnoticed.
+
+Setup: add `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` as repository secrets (Settings →
+Secrets and variables → Actions), plus a `LANGFUSE_BASE_URL` variable if the project is not in the
+EU region. Without the secrets the daily run only scores the file and logs a warning.
+
 ### Adding data
 
 - **From a real scan (best source of new cases):** open a `scan-source` trace, find the
