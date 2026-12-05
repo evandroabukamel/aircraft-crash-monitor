@@ -15,5 +15,12 @@ export default defineConfig({
     setupFiles: ['./apps/web/test/setup.ts'],
     // Integration tests share the same database: they run sequentially.
     fileParallelism: false,
+    // Used by `npm run test:report`; the paths are the ones in sonar-project.properties.
+    coverage: {
+      provider: 'v8',
+      include: ['apps/{api,collector,web}/src/**/*.{ts,tsx}'],
+      reporter: ['text-summary', 'lcov', 'clover'],
+      reportsDirectory: 'coverage',
+    },
   },
 });

@@ -59,9 +59,8 @@ describe.skipIf(!url)('collection with PostgreSQL', () => {
     const tomorrow = { ...deps, now: () => new Date('2026-11-06T06:30:00Z') };
     const second = await runDueScans(tomorrow);
     // At 06:30 the next day: today's 00h and 06h windows and yesterday's 18h one (last scanned at 15h).
-    // The 12h window (ap, aaib, tsb) is still in the period in which it was scanned.
-    const slugs = new Set(second.map((s) => s.source));
-    expect(slugs.has('ap') || slugs.has('aaib') || slugs.has('tsb')).toBe(false);
-    expect(slugs.size).toBe((await loadSources(db)).length - 3);
+    // The 12h window (slot 2) is still in the period in which it was scanned.
+    const due = (await loadSources(db)).filter((s) => s.scan_slot !== 2).map((s) => s.slug);
+    expect(second.map((s) => s.source).sort()).toEqual(due.sort());
   });
 });
