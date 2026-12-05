@@ -268,7 +268,7 @@ npm run eval -w @aobtd/collector -- draft reports/export-2026.json 20   # draft 
 
 Setup: add `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` as repository secrets (Settings →
 Secrets and variables → Actions), plus a `LANGFUSE_BASE_URL` variable if the project is not in the
-EU region. Without the secrets the daily run only scores the file and logs a warning.
+EU region. Without the secrets the daily run only scores the file and logs a warning. The first run with the secrets creates the Langfuse dataset from `accidents.json` if it does not exist yet.
 
 ### Adding data
 

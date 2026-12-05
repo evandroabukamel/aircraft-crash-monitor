@@ -72,8 +72,13 @@ async function run(all: boolean, minF1: number | undefined) {
   if (hasKeys()) {
     // With keys, the Langfuse dataset is what gets scored, so each result links to its item.
     langfuse = new LangfuseClient();
-    const ds = await langfuse.dataset.get(local.name).catch(() => null);
-    if (!ds) throw new Error(`Langfuse dataset "${local.name}" not found: run "eval push" first.`);
+    let ds = await langfuse.dataset.get(local.name).catch(() => null);
+    if (!ds) {
+      // First run (e.g. the daily workflow right after setup): seed the dataset from the file.
+      console.log(`Langfuse dataset "${local.name}" not found: creating it from accidents.json.`);
+      await push();
+      ds = await langfuse.dataset.get(local.name);
+    }
     remote = ds.items.filter((r) => r.status === 'ACTIVE').flatMap((raw) => {
       const item = fromRemote(raw);
       return item ? [{ raw, item }] : [];
