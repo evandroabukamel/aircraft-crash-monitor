@@ -8,7 +8,7 @@
  * Usage: node dist/repair.js
  */
 import { createPool } from '@aobtd/core';
-import { cleanTitle, extractFatalities, extractLocations, isOffTopic, mentionsEarlierYear } from './extract.js';
+import { cleanTitle, extractFatalities, extractLocations, isOffTopic, mentionsEarlierMonth, mentionsEarlierYear } from './extract.js';
 import { NominatimGeocoder } from './geocode.js';
 
 const log = (msg: string) => process.stderr.write(`[repair] ${msg}\n`);
@@ -26,7 +26,7 @@ async function main() {
     .filter((r) => {
       const title = cleanTitle(r.title);
       // Only the title is stored: reject on what the title says, without requiring the positive keywords.
-      return isOffTopic(title) || mentionsEarlierYear(title, r.published_at ?? undefined);
+      return isOffTopic(title) || mentionsEarlierYear(title, r.published_at ?? undefined) || mentionsEarlierMonth(title, r.published_at ?? undefined);
     })
     .map((r) => r.id);
   if (rejected.length) await db.query('DELETE FROM articles WHERE id = ANY($1)', [rejected]);

@@ -16,4 +16,6 @@
   "placement": { "mode": "smart" },
   "observability": { "enabled": false }
   // Secrets (dashboard or `wrangler secret put`): DATABASE_URL, and MCP_TOKEN to enable /mcp.
+  // Optional Langfuse tracing: secrets LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY, and variables
+  // LANGFUSE_BASE_URL (region), LANGFUSE_TRACING_ENVIRONMENT and LANGFUSE_RELEASE.
 }

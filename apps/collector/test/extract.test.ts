@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cleanTitle, extractAircraft, extractFatalities, extractLocations, extractOccurredAt, isMannedCrash, mentionsEarlierYear,
+  analyzeItem, cleanTitle, extractAircraft, extractFatalities, extractLocations, extractOccurredAt, isMannedCrash, mentionsEarlierYear,
 } from '../src/extract.js';
 
 describe('relevance filter', () => {
@@ -124,5 +124,45 @@ describe('Scandinavian news (NRK, SVT)', () => {
   it('shifts the date for "i går"', () => {
     const pub = new Date('2026-11-05T10:00:00Z');
     expect(extractOccurredAt('Småfly styrtet i går', pub, pub).toISOString()).toBe('2026-11-04T10:00:00.000Z');
+  });
+});
+
+// Real titles from evals/accidents.json, validated by hand (December 2026).
+describe('validated titles (evals)', () => {
+  it.each([
+    ['NTSB releases preliminary report on deadly plane crash near Emmett that killed two men', new Date('2026-09-01')],
+    ['NTSB releases first report into deadly Amazon plane crash at Miami airport', new Date('2026-10-01')],
+    ['Pilot body writes to DGCA, PMO objecting to possible interim report into Ahmedabad plane crash', new Date('2026-06-05')],
+    ['Queda de avião da Voepass em Vinhedo: Cenipa aponta distração de pilotos, segurança frágil e falha da Anac; entenda', new Date('2026-07-08')],
+    ['Engine shutdown caused fatal Army helicopter crash in Feb.: military', new Date('2026-09-10')],
+    ['Philippines Says Reported Plane Crash Was a False Alarm; Aircraft N882TP Landed Safely at Butuan', new Date('2026-11-11')],
+    ['Corpos de vítimas de queda de helicóptero em SC são liberados; Corpo do cantor Rick será velado em Sorocaba', new Date('2026-11-11')],
+  ])('drops follow-ups and false alarms: %s', (title, publishedAt) => {
+    expect(analyzeItem({ title, publishedAt }).relevant).toBe(false);
+  });
+
+  it('still accepts the crash news itself', () => {
+    expect(analyzeItem({ title: 'Plane crash in Colombia kills 15, including politician', publishedAt: new Date('2026-01-28') }).relevant).toBe(true);
+    expect(analyzeItem({ title: 'Helicopter crashed in March near Denver', publishedAt: new Date('2026-03-20') }).relevant).toBe(true);
+  });
+
+  it('reads zero deaths when the title only reports survivors or injuries', () => {
+    expect(extractFatalities('Queda de avião com piloto sobrevivente no interior de SP')).toBe(0);
+    expect(extractFatalities('Small plane strikes homes in Phoenix and crashes nose-down next to backyard pool, injuring 3')).toBe(0);
+    expect(extractFatalities('Training aircraft crashes in Baramati months after plane accident; no casualties')).toBe(0);
+    expect(extractFatalities('Glimpflich ausgegangen: Was war die Ursache für den Flugzeug-Absturz in Föhren?')).toBe(0);
+    expect(extractFatalities('Crash kills 2, injuring 3')).toBe(2);
+  });
+
+  it('reads deaths in Nordic and French titles', () => {
+    expect(extractFatalities('En död efter flygolyckan i Karlstad')).toBe(1);
+    expect(extractFatalities('To piloter døde da kampfly styrtet under flyshow i Aten')).toBe(2);
+    expect(extractFatalities("Ce que l'on sait du crash d'avion en Charente-Maritime qui a causé la mort des deux pilotes")).toBe(2);
+    expect(extractFatalities('Crash en Savoie: trois morts')).toBe(3);
+  });
+
+  it('finds the city after "northeast of"', () => {
+    expect(extractLocations('Light plane crashes with car near Lilydale Airport, northeast of Melbourne')).toContain('Melbourne');
+    expect(extractLocations('Engine shutdown caused fatal Army helicopter crash in Feb.: military')).toEqual([]);
   });
 });

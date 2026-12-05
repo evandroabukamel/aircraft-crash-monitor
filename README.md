@@ -110,7 +110,7 @@ The API and collector need no build step: Wrangler bundles them from TypeScript,
 Settings per Worker:
 
 - `aobtd-api`: secret `DATABASE_URL`; variable `ALLOWED_ORIGINS` with the site's origin (e.g. `https://aobtd-web.<account>.workers.dev`), comma-separated if more than one. Without it the browser blocks the site's calls.
-- `aobtd-collector`: secret `DATABASE_URL`; secret `MCP_TOKEN` to turn `/mcp` on (clients send `Authorization: Bearer <MCP_TOKEN>`; without it `/mcp` answers 404).
+- `aobtd-collector`: secret `DATABASE_URL`; secret `MCP_TOKEN` to turn `/mcp` on (clients send `Authorization: Bearer <MCP_TOKEN>`; without it `/mcp` answers 404). Optional: secrets `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` (and variable `LANGFUSE_BASE_URL`) turn on tracing, see [Observability and evals](#observability-and-evals-langfuse).
 - `aobtd-web`: build variable `VITE_API_URL` with the API's public origin (e.g. `https://aobtd-api.<account>.workers.dev`, https only, no path). Unset, the site calls `/api` on its own origin, which the service binding forwards to `aobtd-api`. Optional build variables `VITE_REPO_URL`, `VITE_GITHUB_SPONSORS_URL`, `VITE_KOFI_URL`, `VITE_BUYMEACOFFEE_URL`, `VITE_PIX_CODE`, `VITE_PIX_KEY`, `VITE_PIX_NAME`, `VITE_PIX_REFERENCE` (see [Project links](#project-links-on-the-site)).
 
 **API error logs.** The API logs only failures: one JSON object per error (`event: "api.error"`) with the error (name, message, stack, database code, cause chain; passwords in connection strings masked), the request (method, path, query, `cf-ray`, data center, country, origin, user agent) and how long it ran. A 500 response carries the same `cf-ray` as `requestId`, so a user's report leads to the log line. They show up in Workers Logs (Observability, searchable by field) and, with `logpush: true`, in a **Workers trace events** Logpush job, which you create once in the dashboard (Analytics & Logs -> Logpush; Workers Paid plan).
@@ -173,6 +173,127 @@ Exposed tools, all with short replies (one line per item):
 | `run_due_scans` | Scans the sources whose window has come |
 | `scan_source` | Scans one source (`force: true` ignores the daily limit) |
 | `query_accidents` | Lists accidents from the last 24h, the month, or a year/month |
+
+## Observability and evals (Langfuse)
+
+[Langfuse](https://langfuse.com) is used for two things: tracing every scan of the collector, and
+measuring how well the rule-based extractor (`apps/collector/src/extract.ts`) gets each news title
+right. Both are optional: without keys nothing is sent and everything else works the same. The
+extractor uses no LLM, so traces and experiments carry no tokens or costs.
+
+### Setup
+
+1. Create a project in Langfuse (cloud or self-hosted) and a key pair in the project's API key settings.
+2. Set the variables:
+
+   | Variable | Where | Value |
+   |---|---|---|
+   | `LANGFUSE_PUBLIC_KEY` | `.env` and Worker secret on `aobtd-collector` | `pk-lf-...` |
+   | `LANGFUSE_SECRET_KEY` | `.env` and Worker secret on `aobtd-collector` | `sk-lf-...` |
+   | `LANGFUSE_BASE_URL` | `.env` and Worker variable | `https://cloud.langfuse.com` (EU, default), `https://us.cloud.langfuse.com` (US) or your self-hosted URL |
+   | `LANGFUSE_TRACING_ENVIRONMENT` | optional | `production` on the Worker (default), `development` locally, so local runs stay out of production views |
+   | `LANGFUSE_RELEASE` | optional | e.g. the commit SHA, shown on every trace |
+
+   For the Worker: `npx wrangler secret put LANGFUSE_PUBLIC_KEY -c apps/collector/wrangler.jsonc` (same for
+   the secret key), or Settings → Variables and Secrets in the dashboard. Only the collector is traced;
+   the API and the site need nothing.
+
+### What gets traced
+
+Each source scan (cron, backfill, or the MCP `scan_source` tool) is one trace named `scan-source`:
+
+```
+scan-source                input: source, URL, since    output: "bbc: 12 items, 3 relevant, ..."
+├── fetch-feed (retriever) input: URL                    output: HTTP status, bytes
+├── analyze-article        input: title, publishedAt     output: verdict, locations, fatalities, aircraft
+│   └── geocode-location (tool)   only for relevant items: candidates -> lat/lng/country
+└── analyze-article ...    metadata: url, outcome (new_accident, merged, duplicate, unlocated)
+```
+
+- Only items not already in the database get an `analyze-article` observation.
+- `verdict` says why an item was kept or dropped: `relevant`, `structured`, `not_aircraft_crash`,
+  `off_topic`, `earlier_year`, `earlier_month`.
+- Tags: `collector` plus what started the scan (`scheduled`, `backfill`, `manual`). Trace metadata:
+  `source`, `parser`, `scanSlot`. A failed scan is marked with level `ERROR` and the error message.
+- Sessions group one batch: `scheduled-<date>T<hour>h` for a cron window, `backfill-<year>-<start>` for a backfill.
+- Observation names are a stable interface (filters, dashboards and evals depend on them); keep them
+  when changing the scanner. Code: `apps/collector/src/tracing.ts` and `scanner.ts`.
+
+Useful views: filter traces by tag `scheduled` to follow the daily scans, by metadata `source` to
+inspect one outlet, or by level `ERROR` to find failing feeds. An `analyze-article` with verdict
+`relevant` but outcome `unlocated` points to a location the rules or the geocoder missed.
+
+### Evaluating the extractor
+
+The ground truth is [`apps/collector/evals/accidents.json`](apps/collector/evals/accidents.json): real
+titles the collector stored, each checked by a person (`metadata.validated: true`). Each item holds
+the title (`input`) and what the extractor should conclude from it (`expectedOutput`: `relevant`,
+`location`, `fatalities`, `aircraft`). Validation rules: [apps/collector/evals/README.md](apps/collector/evals/README.md).
+
+The same items live in the Langfuse dataset `aobtd-extractor`. The file is the reviewed copy in git;
+Langfuse is where runs are compared and new items can be added. Commands (from `apps/collector`,
+passing the env file so `.env` is never read by hand):
+
+```bash
+npx tsx --env-file=../../.env src/evals/cli.ts push         # file -> Langfuse (creates the dataset the first time)
+npx tsx --env-file=../../.env src/evals/cli.ts pull         # Langfuse -> file (new and edited items)
+npx tsx --env-file=../../.env src/evals/cli.ts run          # score the rules, recorded as a Langfuse experiment
+npx tsx --env-file=../../.env src/evals/cli.ts run --min-f1=0.9   # exit 1 below the threshold
+npm run eval -w @aobtd/collector -- run                     # without keys: scores the file only
+npm run eval -w @aobtd/collector -- draft reports/export-2026.json 20   # draft 20 new items from a DB export
+```
+
+- **`run`** scores the validated items (`--all` includes drafts). With keys, it scores the Langfuse
+  dataset and records the experiment `extractor-rules`, linked to each item, with per-item scores
+  `relevance`, `location`, `fatalities`, `aircraft` (1 = right, 0 = wrong) and run scores `precision`,
+  `recall` and `f1` for the relevance filter. Comparing two runs of `extractor-rules` shows whether a
+  rule change helped and which items it broke. The terminal also prints precision per source (which
+  outlets bring false positives) and every wrong item. It warns when the file and Langfuse differ.
+- **`pull`** never replaces an item validated in the file with a different Langfuse copy unless you pass
+  `--force` (use it when you corrected the item in Langfuse on purpose). Archived items are listed, not
+  deleted. Commit the updated `accidents.json` so the change is reviewed.
+- **`push`** upserts by id, so it is safe to repeat.
+
+### Daily evaluation (GitHub Actions)
+
+`.github/workflows/evals.yml` runs the evals without anyone starting them:
+
+- **Every day at 09:00 UTC** (and from the Actions tab with "Run workflow"): scores the Langfuse
+  dataset and records a new `extractor-rules` experiment (environment `ci`, release = commit SHA),
+  so precision, recall and F1 can be followed day by day in Langfuse. The result is also in the
+  run's summary.
+- **On every pull request that touches the collector:** scores the PR's own `accidents.json`
+  (nothing is sent to Langfuse) and fails when F1 drops below `MIN_F1` (0.95), so a rule change
+  that breaks validated items can't be merged unnoticed.
+
+Setup: add `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` as repository secrets (Settings →
+Secrets and variables → Actions), plus a `LANGFUSE_BASE_URL` variable if the project is not in the
+EU region. Without the secrets the daily run only scores the file and logs a warning. The first run with the secrets creates the Langfuse dataset from `accidents.json` if it does not exist yet.
+
+### Adding data
+
+- **From a real scan (best source of new cases):** open a `scan-source` trace, find the
+  `analyze-article` the rules got wrong (e.g. a follow-up marked `relevant`, or wrong fatalities) and
+  add that observation to the `aobtd-extractor` dataset. Then `pull`: the title comes from the
+  observation, the expected output is prefilled from the current rules and the item stays
+  `validated: false` until you correct and validate it (in Langfuse or in the file).
+- **By hand in Langfuse:** create an item with `input` `{ "title": "...", "source": "<slug>", "publishedAt": "2026-12-05T10:00:00Z" }`,
+  `expectedOutput` `{ "relevant": true, "location": "Guelph", "fatalities": 2, "aircraft": null }` and
+  `metadata` `{ "validated": true }`, then `pull`.
+- **From the database:** export a year (`{ accidents, articles }` JSON) and run `draft`; it picks
+  accidents spread over months and sources, prefilled with what the pipeline stored.
+
+### The improvement loop
+
+1. Add and validate items (above).
+2. `run`: every wrong item is listed, and the experiment shows it in Langfuse.
+3. Copy a wrong title into `apps/collector/test/extract.test.ts` as a failing test, then fix `extract.ts`.
+4. `run` again and compare the two experiments: the scores should rise without breaking other items.
+5. Push the change (the collector deploys from `main`), then `npm run repair -w @aobtd/collector`
+   to re-apply the rules to stored accidents. Repair deletes the articles the new rules reject.
+
+The Langfuse agent skill ([langfuse/skills](https://github.com/langfuse/skills), MIT) is installed in
+`.claude/skills/langfuse` for Claude Code sessions in this repo.
 
 ## API
 
