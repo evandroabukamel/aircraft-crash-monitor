@@ -10,6 +10,7 @@
     "build": "tsc -b packages/core apps/collector apps/api && npm run build -w @aobtd/web",
     "typecheck": "tsc -b packages/core apps/collector apps/api && npm run typecheck -w @aobtd/web",
     "test": "vitest run",
+    "test:report": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml --reporter=vitest-sonar-reporter --outputFile.vitest-sonar-reporter=reports/sonar-tests.xml",
     "test:mutation": "stryker run",
     "db:migrate": "npm run build -w @aobtd/core && node packages/core/dist/migrate-cli.js",
     "dev:api": "npm run dev -w @aobtd/api",
@@ -27,6 +28,7 @@
     "tsx": "^4.19.0",
     "typescript": "~5.9.3",
     "vitest": "^5.1.0",
+    "vitest-sonar-reporter": "^3.0.0",
     "wrangler": "^4.161.0"
   }
 }
