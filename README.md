@@ -235,10 +235,10 @@ Langfuse is where runs are compared and new items can be added. Commands (from `
 passing the env file so `.env` is never read by hand):
 
 ```bash
-npx tsx --env-file=../../.env src/evals/cli.ts push         # file -> Langfuse (creates the dataset the first time)
-npx tsx --env-file=../../.env src/evals/cli.ts pull         # Langfuse -> file (new and edited items)
-npx tsx --env-file=../../.env src/evals/cli.ts run          # score the rules, recorded as a Langfuse experiment
-npx tsx --env-file=../../.env src/evals/cli.ts run --min-f1=0.9   # exit 1 below the threshold
+npx tsx --env-file=.env apps/collector/src/evals/cli.ts push         # file -> Langfuse (creates the dataset the first time)
+npx tsx --env-file=.env apps/collector/src/evals/cli.ts pull         # Langfuse -> file (new and edited items)
+npx tsx --env-file=.env apps/collector/src/evals/cli.ts run          # score the rules, recorded as a Langfuse experiment
+npx tsx --env-file=.env apps/collector/src/evals/cli.ts run --min-f1=0.9   # exit 1 below the threshold
 npm run eval -w @aobtd/collector -- run                     # without keys: scores the file only
 npm run eval -w @aobtd/collector -- draft reports/export-2026.json 20   # draft 20 new items from a DB export
 ```
