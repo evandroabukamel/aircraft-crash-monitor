@@ -219,7 +219,7 @@ scan-source                input: source, URL, since    output: "bbc: 12 items, 
   `source`, `parser`, `scanSlot`. A failed scan is marked with level `ERROR` and the error message.
 - Sessions group one batch: `scheduled-<date>T<hour>h` for a cron window, `backfill-<year>-<start>` for a backfill.
 - Observation names are a stable interface (filters, dashboards and evals depend on them); keep them
-  when changing the scanner. Code: `apps/collector/src/tracing.ts` and `scanner.ts`.
+  when changing the scanner. Code: `packages/core/src/tracing.ts` and `apps/collector/src/scanner.ts`.
 
 Useful views: filter traces by tag `scheduled` to follow the daily scans, by metadata `source` to
 inspect one outlet, or by level `ERROR` to find failing feeds. An `analyze-article` with verdict
