@@ -100,8 +100,21 @@ Normal scans ignore items older than 7 days (`MAX_AGE_DAYS`). Backfill passes `s
 ## API (`apps/api`)
 
 Routes: `GET /api/accidents?period=24h|month[&year][&month]`, `/api/accidents/:id`, `/api/stats?year`,
-`/api/status`. Markers are `[id, lat, lng, fatalities, epoch]` tuples, and responses carry `ETag`/`Cache-Control`.
+`/api/status`, `POST /api/search` (natural-language search, see below). Markers are `[id, lat, lng, fatalities, epoch]` tuples, and responses carry `ETag`/`Cache-Control`.
 Errors are logged as one JSON line (`event: "api.error"`) by `src/errorLog.ts`. CORS uses `ALLOWED_ORIGINS`.
+
+### Search by question (`apps/api/src/search`)
+
+- `plan.ts` (Zod schema = structured output + `normalizePlan`), `model.ts` (Claude calls, prompts, `SearchModel` port),
+  `memory.ts` (sliding window of `{question, plan}` turns sent by the site), `retrieve.ts` (parameterised SQL, no ILIKE
+  or arrays: TiDB), `service.ts` (orchestration + semantic ranking), `wiring.ts` (env -> port). Off without `ANTHROPIC_API_KEY`.
+- Embeddings: `packages/core/src/embeddings.ts` (Workers AI bge-m3, `AI` binding or REST), table `accident_embeddings`
+  (migration 004), written by `apps/collector/src/embeddings.ts` (cron + `src/embed.ts` script).
+- Contracts shared with the site: `SearchPlan`, `SearchTurn`, `SearchResponse` in `packages/core/src/types.ts`
+  (`planMatchesContract` fails to compile if the Zod schema drifts from them).
+- Langfuse span names: `accident-search` > `interpret-question`, `retrieve-accidents` > `embed-topic`, `grounded-answer`. Keep them stable.
+- Evals: `apps/api/evals/search.json` + `src/evals/{lib,cli}.ts`. Running them calls Claude (costs tokens): ask first.
+  Never edit an item whose `metadata.validated` is true.
 
 ## Web (`apps/web`)
 

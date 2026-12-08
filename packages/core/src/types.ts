@@ -68,3 +68,43 @@ export interface SourceRow {
   last_status: string | null;
   last_error: string | null;
 }
+
+/** Filters the natural-language search turned a question into (POST /api/search). */
+export interface SearchPlan {
+  intent: 'search' | 'unsupported';
+  area: { name: string; south: number; west: number; north: number; east: number } | null;
+  /** ISO 3166-1 alpha-2. */
+  country: string | null;
+  /** YYYY-MM-DD, inclusive. */
+  dateFrom: string | null;
+  /** YYYY-MM-DD, exclusive. */
+  dateTo: string | null;
+  aircraft: string[];
+  minFatalities: number | null;
+  topic: string | null;
+  keywords: string[];
+}
+
+/** One earlier question and its plan: the conversation memory the site sends back with a follow-up. */
+export interface SearchTurn {
+  question: string;
+  plan: SearchPlan;
+}
+
+export interface SearchRequest {
+  question: string;
+  history: SearchTurn[];
+}
+
+export interface SearchResponse {
+  /** The filters the question was turned into; sent back as memory with the next question. */
+  plan: SearchPlan;
+  /** false when the question is not about aircraft accidents (nothing was searched). */
+  supported: boolean;
+  total: number;
+  markers: MarkerTuple[];
+  /** Short answer grounded on the accidents found; null when the answer step failed. */
+  answer: string | null;
+  /** Accidents the answer mentions (a subset of the markers). */
+  citedIds: number[];
+}

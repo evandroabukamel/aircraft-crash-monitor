@@ -1,4 +1,4 @@
-import { createPool } from '@aobtd/core';
+import { createPool, embedderFor, type EmbeddingEnv } from '@aobtd/core';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { NominatimGeocoder } from './geocode.js';
 import { createMcpServer } from './mcp.js';
@@ -12,7 +12,7 @@ import { initTracing, type TracingEnv } from './tracing.js';
  * /mcp is the stateless Streamable HTTP endpoint, behind a bearer token: two of its tools
  * start scans, and a Worker is on the public internet.
  */
-export interface Env extends TracingEnv {
+export interface Env extends TracingEnv, EmbeddingEnv {
   DATABASE_URL: string;
   /** Bearer token for /mcp. Not set: /mcp is off. */
   MCP_TOKEN?: string;
@@ -28,7 +28,7 @@ export type OpenDeps = (env: Env) => { deps: ScanDeps; close: () => Promise<void
 export const openDeps: OpenDeps = (env) => {
   const db = createPool(env.DATABASE_URL, 3);
   const log = (msg: string) => console.log(`[collector] ${msg}`);
-  return { deps: { db, geocoder: new NominatimGeocoder(db), log }, close: () => db.end() };
+  return { deps: { db, geocoder: new NominatimGeocoder(db), log, embedder: embedderFor(env) }, close: () => db.end() };
 };
 
 /** Compares in time independent of where the strings differ. */

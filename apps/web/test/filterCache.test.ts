@@ -13,6 +13,7 @@ function fakeRepo() {
     getStats: vi.fn(async (year: number) => ({ year, last24h: 0, currentMonth: 0, yearTotal: 0, months: [], years: [] })),
     getAccident: vi.fn(),
     getStatus: vi.fn(),
+    search: vi.fn(),
   } satisfies AccidentRepository;
 }
 

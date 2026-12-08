@@ -14,7 +14,9 @@
   // Parsing feeds and pages needs more than the default CPU budget (Workers Paid plan).
   "limits": { "cpu_ms": 120000 },
   "placement": { "mode": "smart" },
-  "observability": { "enabled": false }
+  "observability": { "enabled": false },
+  // Workers AI (bge-m3) embeds new accidents after each scan, for the semantic search.
+  "ai": { "binding": "AI" }
   // Secrets (dashboard or `wrangler secret put`): DATABASE_URL, and MCP_TOKEN to enable /mcp.
   // Optional Langfuse tracing: secrets LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY, and variables
   // LANGFUSE_BASE_URL (region), LANGFUSE_TRACING_ENVIRONMENT and LANGFUSE_RELEASE.
