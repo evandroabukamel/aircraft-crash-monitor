@@ -1,6 +1,6 @@
 /**
  * Langfuse tracing (OpenTelemetry). Off unless LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY are set:
- * without them, @langfuse/tracing falls back to OpenTelemetry's no-op tracer, so the scanner's
+ * without them, @langfuse/tracing falls back to OpenTelemetry's no-op tracer, so the collector's and API's
  * observations cost nothing and nothing leaves the process.
  *
  * Works on Node and on Cloudflare Workers (nodejs_compat): a BasicTracerProvider (registered for

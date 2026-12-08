@@ -15,7 +15,7 @@
  */
 import { LangfuseClient } from '@langfuse/client';
 import { fileURLToPath } from 'node:url';
-import { initTracingFromProcess, shutdownTracing } from '../tracing.js';
+import { initTracingFromProcess, shutdownTracing } from '@aobtd/core';
 import type { DatasetItem } from '@langfuse/core';
 import type { Analysis } from '../extract.js';
 import {

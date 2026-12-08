@@ -56,4 +56,19 @@ export interface Messages {
   pixQrCode: string;
   copy: string;
   copied: string;
+  /** Natural-language search (sidebar). */
+  searchTitle: string;
+  searchPlaceholder: string;
+  searchFollowUpPlaceholder: string;
+  searchSubmit: string;
+  searching: string;
+  /** Map caption detail while a search is shown. */
+  searchFound: (count: number) => string;
+  searchUnsupported: string;
+  searchError: string;
+  searchTooMany: string;
+  searchUnavailable: string;
+  newSearch: string;
+  searchCited: string;
+  searchAiNote: string;
 }

@@ -11,6 +11,8 @@ import { Toggle } from '../ui/toggle';
 interface Props {
   stats: AccidentStats | undefined;
   filter: Filter;
+  /** false while a search replaces the filter on the map: no counter shows as active. */
+  highlight?: boolean;
   year: number;
   now: Date;
   onFilter: (f: Filter) => void;
@@ -18,12 +20,13 @@ interface Props {
 }
 
 /** Counters next to the map: each one also works as a filter. */
-export const CountersPanel = memo(function CountersPanel({ stats, filter, year, now, onFilter, onYear }: Props) {
+export const CountersPanel = memo(function CountersPanel({ stats, filter, highlight = true, year, now, onFilter, onYear }: Props) {
   const { t, fmt } = useI18n();
   const cur = currentYearMonth(now);
   const max = Math.max(1, ...(stats?.months ?? []));
   const currentMonth = Filters.month(cur.year, cur.month);
   const wholeYear = Filters.year(year);
+  const isActive = (f: Filter) => highlight && isSameFilter(filter, f);
 
   return (
     <section className="grid gap-4" aria-label={t.counters}>
@@ -31,13 +34,13 @@ export const CountersPanel = memo(function CountersPanel({ stats, filter, year, 
         <StatCard
           value={stats?.last24h}
           label={t.last24h}
-          active={isSameFilter(filter, Filters.last24h())}
+          active={isActive(Filters.last24h())}
           onClick={() => onFilter(Filters.last24h())}
         />
         <StatCard
           value={stats?.currentMonth}
           label={t.inMonth(fmt.monthsLong[cur.month - 1]!)}
-          active={isSameFilter(filter, currentMonth)}
+          active={isActive(currentMonth)}
           onClick={() => onFilter(currentMonth)}
         />
       </div>
@@ -47,7 +50,7 @@ export const CountersPanel = memo(function CountersPanel({ stats, filter, year, 
         <Toggle
           variant="filter"
           size="sm"
-          pressed={isSameFilter(filter, wholeYear)}
+          pressed={isActive(wholeYear)}
           onClick={() => onFilter(wholeYear)}
           className="ml-auto rounded-full border-border bg-background px-3 font-normal"
         >
@@ -68,7 +71,7 @@ export const CountersPanel = memo(function CountersPanel({ stats, filter, year, 
                 count={count}
                 ratio={count / max}
                 disabled={isFutureMonth(year, month, now)}
-                active={isSameFilter(filter, target)}
+                active={isActive(target)}
                 onClick={() => onFilter(target)}
               />
             </li>

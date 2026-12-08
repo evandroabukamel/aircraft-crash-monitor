@@ -1,5 +1,6 @@
-import type { Db, SourceRow } from '@aobtd/core';
+import type { Db, Embedder, SourceRow } from '@aobtd/core';
 import { propagateAttributes, startActiveObservation } from '@langfuse/tracing';
+import { embedPending } from './embeddings.js';
 import { analyzeItem, cleanTitle, extractOccurredAt } from './extract.js';
 import type { Geocoder } from './geocode.js';
 import { fetchText, type FetchFn } from './http.js';
@@ -15,6 +16,8 @@ export interface ScanDeps {
   fetchFn?: FetchFn;
   now?: () => Date;
   log?: (msg: string) => void;
+  /** Workers AI embedder: when set, accidents are embedded for the semantic search after each scan. */
+  embedder?: Embedder;
 }
 
 export interface ScanSummary {
@@ -212,6 +215,15 @@ export async function runDueScans(deps: ScanDeps): Promise<ScanSummary[]> {
     if (!source.enabled || !isDue(source.scan_slot, source.last_scan_at, now)) continue;
     if (!(await claimSource(deps.db, source, now))) continue;
     results.push(await scanSource(deps, source, { trigger: 'scheduled', sessionId }));
+  }
+  if (deps.embedder && results.some((r) => r.newArticles > 0)) {
+    // Best effort: the map does not depend on embeddings, so a failure here never fails the scan.
+    try {
+      const { embedded } = await embedPending(deps.db, deps.embedder, 100);
+      deps.log?.(`embeddings: ${embedded} accident(s)`);
+    } catch (err) {
+      deps.log?.(`embeddings failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
   return results;
 }

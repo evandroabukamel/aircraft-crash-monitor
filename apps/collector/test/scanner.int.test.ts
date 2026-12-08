@@ -50,8 +50,12 @@ describe.skipIf(!url)('collection with PostgreSQL', () => {
   });
 
   it('scans each source only once per period', async () => {
-    const deps = { db, geocoder, fetchFn, now };
+    // The embedder runs after scans that stored something; a failing one never fails the scan.
+    const logs: string[] = [];
+    const embedder = { model: 'fake', embed: async () => { throw new Error('AI down'); } };
+    const deps = { db, geocoder, fetchFn, now, embedder, log: (m: string) => logs.push(m) };
     const first = await runDueScans(deps);
+    expect(logs).toContain('embeddings failed: AI down');
     // At 15h UTC the 00h, 06h and 12h windows are open; the 18h one opened yesterday and is due too.
     expect(first).toHaveLength((await loadSources(db)).length);
     expect(await runDueScans(deps)).toHaveLength(0);

@@ -40,6 +40,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts  # no install scripts needed to run the evals
+      # The eval CLI imports the tracing setup from @aobtd/core, which resolves to its build output.
+      - run: npm run build -w @aobtd/core
 
       - name: Score the PR's dataset (regression gate)
         if: github.event_name == 'pull_request'

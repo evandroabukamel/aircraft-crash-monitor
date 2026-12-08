@@ -14,7 +14,8 @@
     "start:http": "node dist/index.js --http",
     "backfill": "tsx src/backfill.ts",
     "repair": "tsx src/repair.ts",
-    "eval": "tsx src/evals/cli.ts"
+    "eval": "tsx src/evals/cli.ts",
+    "embed": "tsx src/embed.ts"
   },
   "dependencies": {
     "@aobtd/core": "*",

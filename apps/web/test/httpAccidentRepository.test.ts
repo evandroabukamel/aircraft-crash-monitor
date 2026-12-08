@@ -35,6 +35,18 @@ describe('HTTP repository', () => {
   });
 });
 
+describe('HTTP search', () => {
+  it('posts the question and the memory to the API origin', async () => {
+    const posts: [string, unknown][] = [];
+    const repo = createHttpAccidentRepository('https://api.example.com', undefined, async <T>(path: string, body: unknown) => {
+      posts.push([path, body]);
+      return {} as T;
+    });
+    await repo.search('crashes in 2025', []);
+    expect(posts).toEqual([['https://api.example.com/api/search', { question: 'crashes in 2025', history: [] }]]);
+  });
+});
+
 describe('API origin setting', () => {
   it('uses the configured https origin without a trailing slash', () => {
     expect(readApiBaseUrl({ VITE_API_URL: 'https://api.example.com/' } as ImportMetaEnv)).toBe('https://api.example.com');

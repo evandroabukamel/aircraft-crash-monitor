@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 import { createServer } from 'node:http';
-import { createPool, migrate } from '@aobtd/core';
+import { createPool, embedderFor, migrate } from '@aobtd/core';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { NominatimGeocoder } from './geocode.js';
 import { createMcpServer } from './mcp.js';
 import type { ScanDeps } from './scanner.js';
 import { startScheduler } from './scheduler.js';
-import { initTracingFromProcess, shutdownTracing } from './tracing.js';
+import { initTracingFromProcess, shutdownTracing } from '@aobtd/core';
 
 // In stdio mode stdout is the MCP protocol channel: logs always go to stderr.
 const log = (msg: string) => process.stderr.write(`[collector] ${new Date().toISOString()} ${msg}\n`);
@@ -16,7 +16,7 @@ async function main() {
   if (initTracingFromProcess().enabled) log('Langfuse tracing on');
   const db = createPool();
   await migrate(db, log);
-  const deps: ScanDeps = { db, geocoder: new NominatimGeocoder(db), log };
+  const deps: ScanDeps = { db, geocoder: new NominatimGeocoder(db), log, embedder: embedderFor(process.env) };
 
   if (process.env.COLLECTOR_SCHEDULER !== 'off') {
     startScheduler(deps, Number(process.env.COLLECTOR_TICK_MS ?? 5 * 60_000));

@@ -8,6 +8,9 @@ import { etag } from 'hono/etag';
 import { z } from 'zod';
 import { consoleErrorLogger, errorRecord, type ErrorLogger } from './errorLog.js';
 import { getAccident, getMarkers, getStats, getStatus } from './queries.js';
+import { HistorySchema, MAX_QUESTION, type MemoryTurn } from './search/memory.js';
+import { SearchModelError } from './search/model.js';
+import type { SearchResponse } from './search/service.js';
 
 /**
  * Web-standard (Request -> Response) API, so the same app runs as a Cloudflare Worker
@@ -59,7 +62,21 @@ export interface ApiOptions {
   allowedOrigins?: string[];
   /** Where errors go; console.error by default (Workers Logs / Logpush on Cloudflare). */
   logError?: ErrorLogger;
+  /** Natural-language search (POST /api/search). Absent when no LLM key is configured: the route answers 503. */
+  search?: SearchPort;
 }
+
+/** Inbound port of the search route. */
+export interface SearchPort {
+  run(question: string, history: MemoryTurn[]): Promise<SearchResponse>;
+  /** Spends one unit of the caller's quota; false means "too many requests". Absent: no limit. */
+  allow?(callerKey: string): Promise<boolean>;
+}
+
+const SearchBody = z.strictObject({
+  question: z.string().trim().min(3).max(MAX_QUESTION),
+  history: HistorySchema.default([]),
+});
 
 export function createApi(reader: AccidentReader, now: () => Date = () => new Date(), options: ApiOptions = {}): Hono {
   const app = new Hono();
@@ -71,7 +88,7 @@ export function createApi(reader: AccidentReader, now: () => Date = () => new Da
     await next();
   });
   const origins = options.allowedOrigins ?? [];
-  if (origins.length > 0) app.use('/api/*', cors({ origin: origins, allowMethods: ['GET', 'HEAD', 'OPTIONS'], maxAge: 86400 }));
+  if (origins.length > 0) app.use('/api/*', cors({ origin: origins, allowMethods: ['GET', 'HEAD', 'POST', 'OPTIONS'], allowHeaders: ['content-type'], maxAge: 86400 }));
   app.use('/api/*', etag());
 
   app.get('/api/accidents', async (c) => {
@@ -107,6 +124,26 @@ export function createApi(reader: AccidentReader, now: () => Date = () => new Da
   app.get('/api/status', async (c) => {
     c.header('cache-control', CACHE);
     return c.json(await reader.status());
+  });
+
+  app.post('/api/search', async (c) => {
+    // Every search costs LLM tokens: never cached, and limited per caller when a limiter is set.
+    c.header('cache-control', 'no-store');
+    const search = options.search;
+    if (!search) return c.json({ error: 'Search is not configured' }, 503);
+    const body = parse(c, SearchBody, await c.req.json().catch(() => null));
+    if (body instanceof Response) return body;
+    const caller = c.req.header('cf-connecting-ip') ?? c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'anonymous';
+    if (search.allow && !(await search.allow(caller))) return c.json({ error: 'Too many searches, try again in a minute' }, 429);
+    try {
+      return c.json(await search.run(body.question, body.history));
+    } catch (err) {
+      if (!(err instanceof SearchModelError)) throw err;
+      logError(errorRecord(err, 'handler', c.req.raw, startedAt.get(c.req.raw)));
+      return err.reason === 'refusal'
+        ? c.json({ error: 'Question not supported' }, 422)
+        : c.json({ error: 'Search is temporarily unavailable' }, 502);
+    }
   });
 
   app.get('/api/health', async (c) => {

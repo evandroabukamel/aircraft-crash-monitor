@@ -35,6 +35,17 @@ function fakeRepository(overrides: Partial<AccidentRepository> = {}): AccidentRe
       id, occurredAt: '2026-03-02T10:00:00Z', location: 'Madagascar', country: 'MG', aircraft: null, fatalities: 3,
       articles: [{ title: 'Crash report', url: 'https://news.example/a', source: 'Reuters', sourceKind: 'agency', publishedAt: null }],
     }),
+    search: async (question) => ({
+      plan: {
+        intent: 'search', area: null, country: null, dateFrom: '2025-01-01', dateTo: '2026-01-01',
+        aircraft: [], minFatalities: null, topic: null, keywords: [],
+      },
+      supported: true,
+      total: 1,
+      markers: [[9, 64.2, -149.5, 2, 1_740_000_000]],
+      answer: `One accident for: ${question}`,
+      citedIds: [9],
+    }),
     ...overrides,
   };
 }
@@ -79,5 +90,36 @@ describe('DashboardPage', () => {
     renderPage(fakeRepository({ listMarkers: () => Promise.reject(new Error('down')) }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the accidents.');
     expect(screen.queryByRole('button', { name: /^marker/ })).not.toBeInTheDocument();
+  });
+
+  it('answers a question, sends it back as memory, and returns to the filter on a counter click', async () => {
+    const search = vi.fn(fakeRepository().search);
+    const { user } = renderPage(fakeRepository({ search }));
+    expect(await screen.findByText('on the map: 5')).toBeInTheDocument();
+    const box = screen.getByRole('textbox', { name: 'Ask about accidents' });
+
+    await user.type(box, 'crashes in Alaska in 2025{Enter}');
+    expect(await screen.findByText('One accident for: crashes in Alaska in 2025')).toBeInTheDocument();
+    expect(screen.getByText('found: 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'marker 9' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'marker 8' })).not.toBeInTheDocument();
+    expect(search).toHaveBeenLastCalledWith('crashes in Alaska in 2025', []);
+
+    await user.type(screen.getByRole('textbox', { name: 'Ask about accidents' }), 'and the year before?{Enter}');
+    expect(await screen.findByText('One accident for: and the year before?')).toBeInTheDocument();
+    const memory = search.mock.lastCall![1];
+    expect(memory).toHaveLength(1);
+    expect(memory[0]!.question).toBe('crashes in Alaska in 2025');
+
+    await user.click(screen.getByRole('button', { name: /last 24 hours/i }));
+    expect(await screen.findByText('on the map: 1')).toBeInTheDocument();
+    expect(screen.queryByText(/One accident for/)).not.toBeInTheDocument();
+  });
+
+  it('explains a failed search by its status', async () => {
+    const tooMany = Object.assign(new Error('429'), { status: 429 });
+    const { user } = renderPage(fakeRepository({ search: () => Promise.reject(tooMany) }));
+    await user.type(screen.getByRole('textbox', { name: 'Ask about accidents' }), 'crashes today{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many searches in a row');
   });
 });

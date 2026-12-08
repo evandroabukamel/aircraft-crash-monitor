@@ -19,7 +19,15 @@
   // A custom domain (Settings -> Domains & Routes) works too; then this can go back to false.
   "workers_dev": true,
   // Keep ALLOWED_ORIGINS set in the dashboard: without this, each deploy would erase it.
-  "keep_vars": true
-  // Secret (dashboard or `wrangler secret put DATABASE_URL`): DATABASE_URL
+  "keep_vars": true,
+  // Natural-language search (POST /api/search) spends Claude tokens: at most 5 searches per
+  // visitor (IP) per minute. Period must be 10 or 60 seconds.
+  "ratelimits": [{ "name": "SEARCH_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }],
+  // Workers AI (bge-m3) embeds the topic of vague questions ("bad weather") for the semantic search.
+  "ai": { "binding": "AI" }
+  // Secrets (dashboard or `wrangler secret put <NAME>`): DATABASE_URL, ANTHROPIC_API_KEY (turns the
+  // search on), LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY (optional: traces each search)
+  // Variables (dashboard, optional): SEARCH_MODEL (default claude-opus-5-5), LANGFUSE_BASE_URL,
+  // LANGFUSE_TRACING_ENVIRONMENT
   // Variable (dashboard): ALLOWED_ORIGINS, comma-separated site origins allowed by CORS
 }

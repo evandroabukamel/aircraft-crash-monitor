@@ -15,7 +15,7 @@
 import { createPool, migrate, type SourceRow } from '@aobtd/core';
 import { NominatimGeocoder } from './geocode.js';
 import { loadSources, scanSource, type ScanDeps, type ScanSummary } from './scanner.js';
-import { initTracingFromProcess, shutdownTracing } from './tracing.js';
+import { initTracingFromProcess, shutdownTracing } from '@aobtd/core';
 
 const log = (msg: string) => process.stderr.write(`[backfill] ${new Date().toISOString()} ${msg}\n`);
 const day = (d: Date) => d.toISOString().slice(0, 10);

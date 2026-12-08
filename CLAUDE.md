@@ -60,7 +60,7 @@ A full backfill takes ~1.5 s per Google News request; run it in the background a
 | `mcp.ts` | MCP tools: `list_sources`, `run_due_scans`, `scan_source`, `query_accidents` |
 | `backfill.ts` | Historical runs: replaces `when:2d` in Google News URLs with 10-day `after:/before:` windows |
 | `worker.ts` / `index.ts` | Cloudflare cron (every 5 min) + `/mcp` behind `MCP_TOKEN` / Node stdio or `--http` |
-| `tracing.ts` | Langfuse/OpenTelemetry setup; off without `LANGFUSE_*` keys. Scanner spans: `scan-source` > `fetch-feed`, `analyze-article` > `geocode-location`. Keep these names stable (dashboards and evals filter on them) |
+| `@aobtd/core` `tracing.ts` | Langfuse/OpenTelemetry setup (shared with the API); off without `LANGFUSE_*` keys. Scanner spans: `scan-source` > `fetch-feed`, `analyze-article` > `geocode-location`. Keep these names stable (dashboards and evals filter on them) |
 | `evals/` | `lib.ts` scorers + Langfuse merge, `cli.ts` (`draft`, `run`, `push`, `pull`); dataset in `apps/collector/evals/accidents.json`, mirrored to the Langfuse dataset `aobtd-extractor` |
 
 Normal scans ignore items older than 7 days (`MAX_AGE_DAYS`). Backfill passes `since`.
@@ -100,8 +100,21 @@ Normal scans ignore items older than 7 days (`MAX_AGE_DAYS`). Backfill passes `s
 ## API (`apps/api`)
 
 Routes: `GET /api/accidents?period=24h|month[&year][&month]`, `/api/accidents/:id`, `/api/stats?year`,
-`/api/status`. Markers are `[id, lat, lng, fatalities, epoch]` tuples, and responses carry `ETag`/`Cache-Control`.
+`/api/status`, `POST /api/search` (natural-language search, see below). Markers are `[id, lat, lng, fatalities, epoch]` tuples, and responses carry `ETag`/`Cache-Control`.
 Errors are logged as one JSON line (`event: "api.error"`) by `src/errorLog.ts`. CORS uses `ALLOWED_ORIGINS`.
+
+### Search by question (`apps/api/src/search`)
+
+- `plan.ts` (Zod schema = structured output + `normalizePlan`), `model.ts` (Claude calls, prompts, `SearchModel` port),
+  `memory.ts` (sliding window of `{question, plan}` turns sent by the site), `retrieve.ts` (parameterised SQL, no ILIKE
+  or arrays: TiDB), `service.ts` (orchestration + semantic ranking), `wiring.ts` (env -> port). Off without `ANTHROPIC_API_KEY`.
+- Embeddings: `packages/core/src/embeddings.ts` (Workers AI bge-m3, `AI` binding or REST), table `accident_embeddings`
+  (migration 004), written by `apps/collector/src/embeddings.ts` (cron + `src/embed.ts` script).
+- Contracts shared with the site: `SearchPlan`, `SearchTurn`, `SearchResponse` in `packages/core/src/types.ts`
+  (`planMatchesContract` fails to compile if the Zod schema drifts from them).
+- Langfuse span names: `accident-search` > `interpret-question`, `retrieve-accidents` > `embed-topic`, `grounded-answer`. Keep them stable.
+- Evals: `apps/api/evals/search.json` + `src/evals/{lib,cli}.ts`. Running them calls Claude (costs tokens): ask first.
+  Never edit an item whose `metadata.validated` is true.
 
 ## Web (`apps/web`)
 

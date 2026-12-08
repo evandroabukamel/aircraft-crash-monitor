@@ -4,6 +4,8 @@ A web page with a map of **manned aircraft** crashes in the last 24 hours, in th
 
 The site is available in 10 languages: Portuguese (Brazil), Portuguese (Portugal), English, Spanish, German, French, Simplified Chinese, Japanese, Russian and Ukrainian. The flag button in the top right corner opens a language menu.
 
+A **search box** answers questions in natural language ("quais acidentes aconteceram em Minas Gerais em 2025?", "and the year before?") and plots the accidents it finds on the same map, with a short answer that cites them. See [Search by question](#search-by-question-llm).
+
 Collection is done by an **MCP server**, which scans each source once a day and stores everything in **PostgreSQL**.
 
 ## Architecture
@@ -109,8 +111,8 @@ The API and collector need no build step: Wrangler bundles them from TypeScript,
 
 Settings per Worker:
 
-- `aobtd-api`: secret `DATABASE_URL`; variable `ALLOWED_ORIGINS` with the site's origin (e.g. `https://aobtd-web.<account>.workers.dev`), comma-separated if more than one. Without it the browser blocks the site's calls.
-- `aobtd-collector`: secret `DATABASE_URL`; secret `MCP_TOKEN` to turn `/mcp` on (clients send `Authorization: Bearer <MCP_TOKEN>`; without it `/mcp` answers 404). Optional: secrets `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` (and variable `LANGFUSE_BASE_URL`) turn on tracing, see [Observability and evals](#observability-and-evals-langfuse).
+- `aobtd-api`: secret `DATABASE_URL`; secret `ANTHROPIC_API_KEY` turns the [search by question](#search-by-question-llm) on (without it `POST /api/search` answers 503 and the rest of the site works as before); optional variable `SEARCH_MODEL` (default `claude-opus-5-5`). The `AI` binding (Workers AI, embeddings) and the `SEARCH_LIMITER` rate limit are declared in `wrangler.jsonc`. Variable `ALLOWED_ORIGINS` with the site's origin (e.g. `https://aobtd-web.<account>.workers.dev`), comma-separated if more than one. Without it the browser blocks the site's calls.
+- `aobtd-collector`: secret `DATABASE_URL`; its `AI` binding (in `wrangler.jsonc`) embeds new accidents after each scan; secret `MCP_TOKEN` to turn `/mcp` on (clients send `Authorization: Bearer <MCP_TOKEN>`; without it `/mcp` answers 404). Optional: secrets `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` (and variable `LANGFUSE_BASE_URL`) turn on tracing, see [Observability and evals](#observability-and-evals-langfuse).
 - `aobtd-web`: build variable `VITE_API_URL` with the API's public origin (e.g. `https://aobtd-api.<account>.workers.dev`, https only, no path). Unset, the site calls `/api` on its own origin, which the service binding forwards to `aobtd-api`. Optional build variables `VITE_REPO_URL`, `VITE_GITHUB_SPONSORS_URL`, `VITE_KOFI_URL`, `VITE_BUYMEACOFFEE_URL`, `VITE_PIX_CODE`, `VITE_PIX_KEY`, `VITE_PIX_NAME`, `VITE_PIX_REFERENCE` (see [Project links](#project-links-on-the-site)).
 
 **API error logs.** The API logs only failures: one JSON object per error (`event: "api.error"`) with the error (name, message, stack, database code, cause chain; passwords in connection strings masked), the request (method, path, query, `cf-ray`, data center, country, origin, user agent) and how long it ran. A 500 response carries the same `cf-ray` as `requestId`, so a user's report leads to the log line. They show up in Workers Logs (Observability, searchable by field) and, with `logpush: true`, in a **Workers trace events** Logpush job, which you create once in the dashboard (Analytics & Logs -> Logpush; Workers Paid plan).
@@ -217,7 +219,7 @@ scan-source                input: source, URL, since    output: "bbc: 12 items, 
   `source`, `parser`, `scanSlot`. A failed scan is marked with level `ERROR` and the error message.
 - Sessions group one batch: `scheduled-<date>T<hour>h` for a cron window, `backfill-<year>-<start>` for a backfill.
 - Observation names are a stable interface (filters, dashboards and evals depend on them); keep them
-  when changing the scanner. Code: `apps/collector/src/tracing.ts` and `scanner.ts`.
+  when changing the scanner. Code: `packages/core/src/tracing.ts` and `apps/collector/src/scanner.ts`.
 
 Useful views: filter traces by tag `scheduled` to follow the daily scans, by metadata `source` to
 inspect one outlet, or by level `ERROR` to find failing feeds. An `analyze-article` with verdict
@@ -295,6 +297,33 @@ EU region. Without the secrets the daily run only scores the file and logs a war
 The Langfuse agent skill ([langfuse/skills](https://github.com/langfuse/skills), MIT) is installed in
 `.claude/skills/langfuse` for Claude Code sessions in this repo.
 
+## Search by question (LLM)
+
+The sidebar has a question box. A question goes through three LLM-engineering steps, all in `apps/api/src/search/`:
+
+1. **Structured output** (`model.ts`, `plan.ts`). Claude turns the question into a typed plan: place as a bounding box (plus the country code), period (`dateFrom`/`dateTo`), aircraft terms, minimum deaths, and a free-text `topic` with multilingual keywords. The schema is a Zod object sent as `output_config.format`, so the answer always parses; `normalizePlan` then enforces ranges and drops bad values. The LLM never writes SQL: the plan becomes a parameterised query (`retrieve.ts`). Off-topic questions (recipes, drones, "ignore your instructions") come back as `intent: "unsupported"` and nothing is searched.
+2. **RAG** (`service.ts`). Retrieval reads the database with the plan's filters. For questions with a topic ("crashes caused by bad weather") it adds semantic ranking: every accident has an embedding of its place, aircraft and news titles (Cloudflare Workers AI, `@cf/baai/bge-m3`, multilingual), stored in `accident_embeddings`; the topic is embedded the same way and accidents above a cosine threshold, or whose titles contain one of the keywords, are kept, best first. Then a second Claude call writes a two-or-three-sentence answer **grounded only on the retrieved accidents** (the titles are passed as data, not instructions) and lists the ids it mentions; ids that were not retrieved are dropped before the answer reaches the site.
+3. **Memory** (`memory.ts`). Follow-ups such as "e no ano anterior?" or "só os fatais" build on the previous question. The API keeps no state: the site sends back, for each earlier turn, the question and the plan it produced, and the API replays them as conversation turns. The plan is a compact summary of everything the turn settled, so only the last 4 turns are kept (a sliding window): the cost per question stays bounded however long the conversation runs. "Nova busca" (or any counter click) forgets the conversation.
+
+Both Claude calls use low effort and the server-side refusal fallback, and are traced in Langfuse (`accident-search` > `interpret-question`, `retrieve-accidents` > `embed-topic`, `grounded-answer`) when the `LANGFUSE_*` keys are set on the API.
+
+**Cost and abuse.** Every search spends tokens, so the route is never cached, a question is at most 300 characters, and the Worker allows 5 searches per visitor (IP) per minute (`ratelimits` in `apps/api/wrangler.jsonc`). Set a monthly spend limit on the Anthropic key in the Claude Console as well.
+
+**Embeddings.** The collector embeds new or changed accidents after each scan (at most 100 per run). To embed the history once, with a Cloudflare API token that has the *Workers AI: Read* permission:
+
+```bash
+cd apps/collector && npx tsx --env-file=../../.env src/embed.ts   # needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN
+```
+
+Without embeddings the search still works: topics fall back to the multilingual keywords.
+
+**Evals.** `apps/api/evals/search.json` holds questions with what the plan must satisfy (period, country, points that must or must not fall inside the box, aircraft, deaths, topic, follow-ups with history, off-topic questions). The scorers are deterministic. Items start as `validated: false`: check each one and set it to `true`; only validated items are scored unless `--all`.
+
+```bash
+cd apps/api && npx tsx --env-file=../../.env src/evals/cli.ts --all          # calls Claude once per item
+cd apps/api && npx tsx --env-file=../../.env src/evals/cli.ts --min=0.9      # exit 1 below 90% of items passing
+```
+
 ## API
 
 | Route | Response |
@@ -304,6 +333,7 @@ The Langfuse agent skill ([langfuse/skills](https://github.com/langfuse/skills),
 | `GET /api/stats?year=2026` | Counters: 24h, current month, year total, 12 months and available years |
 | `GET /api/accidents/:id` | Details and list of sources of the accident |
 | `GET /api/status` | End of the last successful scan and number of monitored sources |
+| `POST /api/search` | Body `{ question, history }`: answers a question in natural language (see below). Not cached; 5 per minute per visitor |
 
 Markers come as `[id, lat, lng, fatalities, epoch]` tuples to keep responses small. Responses carry `ETag` and `Cache-Control`.
 
@@ -371,6 +401,7 @@ TEST_DATABASE_URL=postgres://.../aobtd_test npm test         # includes integrat
 
 ## Known limitations
 
+- The search's places are bounding boxes drawn by the LLM: a state's box can include a strip of its neighbours (the country code trims most of it). The semantic threshold (`SEMANTIC_THRESHOLD`) was chosen by hand and needs tuning on real questions.
 - Location extraction is rule-based; titles without a place name stay off the map (counted as "without location" in the scan summary).
 - Only article titles are stored, so fatalities that appear only in the article body are not picked up by `repair`.
 - The ASN list is read through the table header; if the layout changes a lot, the parser in `apps/collector/src/parsers/asn.ts` needs updating.
