@@ -1,9 +1,9 @@
-import { createPool, embedderFor, type EmbeddingEnv } from '@aobtd/core';
+import { createPool, embedderFor, initTracing, type EmbeddingEnv, type TracingEnv } from '@aobtd/core';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { NominatimGeocoder } from './geocode.js';
 import { createMcpServer } from './mcp.js';
 import { runDueScans, type ScanDeps } from './scanner.js';
-import { initTracing, type TracingEnv } from './tracing.js';
+
 
 /**
  * Cloudflare Worker entry point (`aobtd-collector`). The cron trigger replaces the Node

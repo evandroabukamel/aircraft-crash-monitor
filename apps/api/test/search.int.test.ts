@@ -1,6 +1,6 @@
 import { createPool, encodeVector, migrate, type Db, type Embedder, type SearchPlan } from '@aobtd/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { embedPending } from '../../collector/src/embeddings.js';
+import { embedAll, embedPending } from '../../collector/src/embeddings.js';
 import type { SearchModel } from '../src/search/model.js';
 import { searchAccidents } from '../src/search/service.js';
 
@@ -71,7 +71,7 @@ describe.skipIf(!url)('search against the database', () => {
       embed: async (texts) => texts.map((t) => Float32Array.from(/tempestade|storm|bad weather/i.test(t) ? [1, 0] : [0, 1])),
     };
     expect(await embedPending(db, embedder, 3)).toEqual({ embedded: 3, remaining: true });
-    expect(await embedPending(db, embedder, 10)).toEqual({ embedded: 2, remaining: false });
+    expect(await embedAll(db, embedder, () => {}, 1)).toBe(2);
     expect((await embedPending(db, embedder, 10)).embedded).toBe(0);
     // A new article bumps updated_at: that accident is embedded again.
     await db.query(`UPDATE accidents SET updated_at = now() + interval '1 second' WHERE id = 3`);

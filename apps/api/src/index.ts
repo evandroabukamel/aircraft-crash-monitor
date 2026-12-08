@@ -3,7 +3,7 @@ import { createPool, migrate } from '@aobtd/core';
 import { createApi, parseOrigins, readerFor } from './app.js';
 import { createSite } from './site.js';
 import { searchFor } from './search/wiring.js';
-import { initTracingFromProcess } from './tracing.js';
+import { initTracingFromProcess } from '@aobtd/core';
 
 // Node (Docker) entry point. On Cloudflare, worker.ts is the entry point instead.
 const db = createPool();

@@ -62,3 +62,14 @@ export async function embedPending(db: Db, embedder: Embedder, limit = 200): Pro
   }
   return { embedded, remaining: rows.length > limit };
 }
+
+/** Embeds everything pending, `batch` accidents per round, logging progress. Returns the total. */
+export async function embedAll(db: Db, embedder: Embedder, log: (line: string) => void = console.log, batch = 200): Promise<number> {
+  let total = 0;
+  for (;;) {
+    const { embedded, remaining } = await embedPending(db, embedder, batch);
+    total += embedded;
+    log(`embedded ${total} accident(s) so far`);
+    if (!remaining || embedded === 0) return total;
+  }
+}

@@ -8,7 +8,7 @@ import { setLangfuseTracerProvider } from '@langfuse/tracing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { analyzeItem } from '../src/extract.js';
 import { scanSource } from '../src/scanner.js';
-import { initTracing } from '../src/tracing.js';
+import { initTracing } from '@aobtd/core';
 
 const rss = readFileSync(new URL('./fixtures/feed.rss.xml', import.meta.url), 'utf8');
 const source = { id: 1, slug: 'bbc', parser: 'rss', scan_slot: 2, feed_url: 'https://example.org/feed', etag: null, last_modified: null } as unknown as SourceRow;
@@ -75,7 +75,7 @@ describe('tracing', () => {
 describe('initTracing with keys', () => {
   it('registers the provider globally, which the Langfuse experiment runner requires', async () => {
     const { trace, ProxyTracerProvider } = await import('@opentelemetry/api');
-    const { shutdownTracing } = await import('../src/tracing.js');
+    const { shutdownTracing } = await import('@aobtd/core');
     expect(initTracing({ LANGFUSE_PUBLIC_KEY: 'pk-lf-test', LANGFUSE_SECRET_KEY: 'sk-lf-test', LANGFUSE_BASE_URL: 'http://127.0.0.1:9' }).enabled).toBe(true);
     const global = trace.getTracerProvider();
     const delegate = global instanceof ProxyTracerProvider ? global.getDelegate() : global;

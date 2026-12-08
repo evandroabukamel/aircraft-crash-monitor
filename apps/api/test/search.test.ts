@@ -279,3 +279,42 @@ describe('search evals', async () => {
     expect(summarize([scoreItem(item, good), scoreItem(item, tooWide)]).items).toEqual({ pass: 1, total: 2 });
   });
 });
+
+describe('search eval runner', async () => {
+  const { runSearchEval, selectItems } = await import('../src/evals/lib.js');
+  const item = (id: string, validated: boolean) => ({
+    id, input: { question: id, today: '2026-12-08' }, expected: { intent: 'search' as const, country: 'BR' }, metadata: { validated },
+  });
+
+  it('scores validated items, counting a model error as a failure', async () => {
+    const items = [item('a', true), item('b', true), item('c', false)];
+    expect(selectItems(items, {}).map((i) => i.id)).toEqual(['a', 'b']);
+    expect(selectItems(items, { all: true, only: ['c'] }).map((i) => i.id)).toEqual(['c']);
+    const model: SearchModel = {
+      interpret: vi.fn(async (q: string) => {
+        if (q === 'b') throw new Error('boom');
+        return plan({ country: 'BR' });
+      }),
+      answer: vi.fn(),
+    };
+    const lines: string[] = [];
+    const res = await runSearchEval(selectItems(items, {}), model, (l) => lines.push(l));
+    expect(res.passRate).toBe(0.5);
+    expect(lines).toContain('PASS a');
+    expect(lines).toContain('ERROR b: boom');
+  });
+});
+
+describe('searchFor', async () => {
+  const { searchFor } = await import('../src/search/wiring.js');
+  const db = fakeDb([]);
+
+  it('is off without a key, and limits through the rate limit binding', async () => {
+    expect(searchFor(db, {})).toBeUndefined();
+    const limiter = { limit: vi.fn(async () => ({ success: false })) };
+    const port = searchFor(db, { ANTHROPIC_API_KEY: 'k' }, limiter)!;
+    expect(await port.allow!('1.2.3.4')).toBe(false);
+    expect(limiter.limit).toHaveBeenCalledWith({ key: '1.2.3.4' });
+    expect(searchFor(db, { ANTHROPIC_API_KEY: 'k' })!.allow).toBeUndefined();
+  });
+});

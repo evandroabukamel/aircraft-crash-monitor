@@ -1,4 +1,6 @@
 import type { SearchPlan, SearchTurn } from '@aobtd/core';
+import { propagateAttributes } from '@langfuse/tracing';
+import type { SearchModel } from '../search/model.js';
 
 /**
  * Evals of the question interpreter (structured output + memory). Each item states only what
@@ -73,4 +75,32 @@ export function summarize(scores: ItemScore[]): Record<Check | 'items', { pass: 
     bump('items', passed(s));
   }
   return out;
+}
+
+/** Which items to score: validated ones (or all), optionally only some ids. */
+export const selectItems = (items: SearchEvalItem[], opts: { all?: boolean; only?: string[] }) =>
+  items.filter((i) => (opts.all || i.metadata.validated) && (!opts.only || opts.only.includes(i.id)));
+
+/**
+ * Runs the interpreter on each item, one at a time, and scores it. A model error scores the item
+ * as failed. Each call is traced as `search-eval` with the item id when Langfuse is on.
+ */
+export async function runSearchEval(items: SearchEvalItem[], model: SearchModel, log: (line: string) => void = console.log) {
+  const scores: ItemScore[] = [];
+  for (const item of items) {
+    const plan = await propagateAttributes({ traceName: 'search-eval', tags: ['eval', 'search'], metadata: { item: item.id } }, () =>
+      model.interpret(item.input.question, item.input.history ?? [], item.input.today),
+    ).catch((err: unknown) => {
+      log(`ERROR ${item.id}: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
+    });
+    const score: ItemScore = plan ? scoreItem(item, plan) : { intent: false };
+    scores.push(score);
+    const failed = Object.entries(score).filter(([, ok]) => !ok).map(([k]) => k);
+    log(`${passed(score) ? 'PASS' : 'FAIL'} ${item.id}${failed.length ? `  (${failed.join(', ')})` : ''}`);
+    if (!passed(score) && plan) log(`     ${JSON.stringify(plan)}`);
+  }
+  const summary = summarize(scores);
+  for (const [k, v] of Object.entries(summary)) log(`${k.padEnd(11)} ${v.pass}/${v.total} (${((100 * v.pass) / v.total).toFixed(0)}%)`);
+  return { scores, summary, passRate: summary.items.pass / summary.items.total };
 }

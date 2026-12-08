@@ -1,8 +1,8 @@
-import { createPool } from '@aobtd/core';
+import { createPool, initTracing, type TracingEnv } from '@aobtd/core';
 import { createApi, parseOrigins, readerFor } from './app.js';
 import { consoleErrorLogger, errorRecord } from './errorLog.js';
 import { searchFor, type RateLimiter, type SearchEnv } from './search/wiring.js';
-import { initTracing, type TracingEnv } from './tracing.js';
+
 
 /** Cloudflare Worker entry point (`aobtd-api`). DATABASE_URL is a secret of the Worker. */
 interface Env extends SearchEnv, TracingEnv {

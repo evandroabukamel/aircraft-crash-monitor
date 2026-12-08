@@ -7,7 +7,7 @@ import { NominatimGeocoder } from './geocode.js';
 import { createMcpServer } from './mcp.js';
 import type { ScanDeps } from './scanner.js';
 import { startScheduler } from './scheduler.js';
-import { initTracingFromProcess, shutdownTracing } from './tracing.js';
+import { initTracingFromProcess, shutdownTracing } from '@aobtd/core';
 
 // In stdio mode stdout is the MCP protocol channel: logs always go to stderr.
 const log = (msg: string) => process.stderr.write(`[collector] ${new Date().toISOString()} ${msg}\n`);
