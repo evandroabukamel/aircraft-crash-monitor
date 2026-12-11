@@ -5,6 +5,7 @@
  * - articles the current rules reject are removed, and accidents left without articles too;
  * - a location stored as a code (MG, SC, NSW...) is geocoded again by its full name;
  * - empty fatalities are filled when some title gives the number.
+ * Accidents a data-fix PR corrected (corrected_by_issue set) are left as the maintainer wrote them.
  * Usage: node dist/repair.js
  */
 import { createPool } from '@aobtd/core';
@@ -20,7 +21,10 @@ async function main() {
 
   // 1. Remove articles the current rules reject (safety flaw, lawsuit, old accident).
   const articles = await db.query<{ id: number; title: string; published_at: Date | null }>(
-    `SELECT r.id, r.title, r.published_at FROM articles r JOIN sources s ON s.id = r.source_id WHERE s.parser <> 'asn_html'`,
+    `SELECT r.id, r.title, r.published_at FROM articles r
+       JOIN sources s ON s.id = r.source_id
+       JOIN accidents a ON a.id = r.accident_id
+      WHERE s.parser <> 'asn_html' AND a.corrected_by_issue IS NULL`,
   );
   const rejected = articles.rows
     .filter((r) => {
@@ -36,6 +40,7 @@ async function main() {
   const { rows } = await db.query<{ id: number; location_name: string | null; fatalities: number | null; titles: string[] }>(
     `SELECT a.id, a.location_name, a.fatalities, array_agg(r.title ORDER BY r.id) AS titles
        FROM accidents a JOIN articles r ON r.accident_id = a.id
+      WHERE a.corrected_by_issue IS NULL
       GROUP BY a.id, a.location_name, a.fatalities -- TiDB: grouping by the PK alone is rejected`,
   );
   let relocated = 0;

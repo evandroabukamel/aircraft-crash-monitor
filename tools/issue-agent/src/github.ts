@@ -9,11 +9,13 @@ interface RawIssue {
   labels: ({ name?: string } | string)[];
   author_association: string;
   pull_request?: unknown;
+  user?: { login?: string } | null;
 }
 interface RawComment {
   body?: string;
   author_association: string;
   created_at: string;
+  user?: { login?: string } | null;
 }
 
 export class GitHub {
@@ -75,6 +77,7 @@ export class GitHub {
       body: c.body ?? '',
       authorAssociation: c.author_association,
       createdAt: c.created_at,
+      author: c.user?.login,
     }));
   }
 }
@@ -87,5 +90,6 @@ function toIssue(r: RawIssue): Issue {
     labels: r.labels.map((l) => (typeof l === 'string' ? l : (l.name ?? ''))),
     authorAssociation: r.author_association,
     isPullRequest: r.pull_request !== undefined,
+    author: r.user?.login,
   };
 }
