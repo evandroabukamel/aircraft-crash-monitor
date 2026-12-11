@@ -115,7 +115,7 @@ Errors are logged as one JSON line (`event: "api.error"`) by `src/errorLog.ts`. 
 
 ## Issue agent (`tools/issue-agent`, `.github/workflows/issue-agent.yml`)
 
-- Every 10 min: refine (`/grill-me`) -> spec (`openspec-new-change` + `openspec-ff-change` on `feat/issue-<n>-<slug>`)
+- On issue events (opened/reopened, new comment, `agent:blocked` removed): refine (`/grill-me`) -> spec (`openspec-new-change` + `openspec-ff-change` on `feat/issue-<n>-<slug>`)
   -> code (`openspec-apply-change`) -> PR. Full description in README "Issue agent".
 - `src/state.ts` is the pure state machine (labels + hidden `<!-- issue-agent:... -->` comment markers);
   tests in `test/state.test.ts`. `src/cli.ts` runs on Node with type stripping (no install), so use only

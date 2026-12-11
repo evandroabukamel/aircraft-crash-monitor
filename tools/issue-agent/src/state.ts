@@ -107,7 +107,7 @@ export function decide(issue: Issue, comments: Comment[]): Action | null {
   return null;
 }
 
-/** Actions for every issue, oldest first, capped so one tick never starts too many agents. */
+/** Actions for every issue, oldest first, capped so one manual run never starts too many agents. */
 export function plan(items: { issue: Issue; comments: Comment[] }[], max: number): Action[] {
   return [...items]
     .sort((a, b) => a.issue.number - b.issue.number)

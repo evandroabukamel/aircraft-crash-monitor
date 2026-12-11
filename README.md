@@ -297,17 +297,19 @@ The Langfuse agent skill ([langfuse/skills](https://github.com/langfuse/skills),
 
 ## Issue agent (issues to pull requests)
 
-The workflow `.github/workflows/issue-agent.yml` runs every 10 minutes and takes each open issue
-written by someone with write access through three steps, reporting on the issue as it goes:
+The workflow `.github/workflows/issue-agent.yml` takes each issue written by someone with write
+access through three steps, reporting on the issue as it goes. It doesn't poll: GitHub starts it when
+an issue is opened or reopened, when someone with write access comments on an issue, and when the
+`agent:blocked` label is removed (retry).
 
 | Step | What runs | Moves on when |
 |---|---|---|
 | Refinement | `/grill-me` reads the issue and its comments and posts one round of numbered questions, each with a recommended answer. When nothing is left open it posts a summary | you comment `/approve` (also skips the remaining questions) |
 | Specification | creates the branch `feat/issue-<n>-<slug>`, runs `openspec-new-change` and `openspec-ff-change`, and pushes `openspec/changes/issue-<n>-<slug>/` (proposal, specs, design, tasks) | the artifacts validate (`openspec validate`) |
-| Implementation | a new agent runs `openspec-apply-change`, commits task by task and keeps one progress comment up to date on the issue | it finishes: the workflow opens the PR (`Closes #n`; a draft if tasks are left), where Claude Code Review, SonarQube and the evals run |
+| Implementation | right after the spec, in the same run, a new agent runs `openspec-apply-change`, commits task by task and keeps one progress comment up to date on the issue | it finishes: the workflow opens the PR (`Closes #n`; a draft if tasks are left), where Claude Code Review, SonarQube and the evals run |
 
 The scheduling decisions are made without an LLM by `tools/issue-agent` (`node tools/issue-agent/src/cli.ts plan`),
-so a tick with nothing to do costs no tokens. The state lives in labels: `agent:refining`,
+so an event with nothing to do costs no tokens. The state lives in labels: `agent:refining`,
 `agent:ready-to-code`, `agent:in-review`, the lock `agent:working`, `agent:blocked` (a step failed:
 remove it to retry) and `agent:off` (opt an issue out). Only comments from the owner, members and
 collaborators reach the agents.
@@ -321,8 +323,11 @@ Setup, in *Settings > Secrets and variables > Actions*:
   default `GITHUB_TOKEN`, so without it the code review and SonarQube don't run on the agent's PRs.
 - Optional variables: `ISSUE_AGENT_MODEL` (for example `claude-opus-5-5`) and `ISSUE_AGENT_MAX_PER_RUN` (default 2).
 
-GitHub runs scheduled workflows only from the default branch, so the agent starts once this is on
-`main`. *Actions > Issue agent > Run workflow* runs it at once, optionally for one issue.
+*Actions > Issue agent > Run workflow* runs it by hand, for one issue or for every open one. Events
+that aren't for the agent (comments on pull requests, the agent's own comments, other label changes)
+still appear in the Actions history as skipped runs, because GitHub can't filter them before a run
+starts. If you post two comments in quick succession while the agent is working, comment again
+after its reply if it missed the second one.
 
 ## API
 

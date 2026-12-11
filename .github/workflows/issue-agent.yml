@@ -1,13 +1,16 @@
-# Issue agent: every 10 minutes, turns open issues into pull requests in three steps.
+# Issue agent: turns issues into pull requests in three steps, woken by GitHub events (no polling):
+# a new or reopened issue, a new comment from someone with write access, or the agent:blocked label
+# being removed (retry). Actions > Issue agent > Run workflow also runs it by hand.
 #
 #   1. refine  /grill-me interviews the issue author in comments, one round of questions per run,
 #              until there is a shared understanding. The author replies `/approve` to move on.
 #   2. spec    creates the branch feat/issue-<n>-<slug> and runs openspec-new-change + openspec-ff-change
 #              to write openspec/changes/issue-<n>-<slug>/ (proposal, specs, design, tasks).
-#   3. code    a fresh agent runs openspec-apply-change on that branch, reports progress in one issue
-#              comment, and the workflow opens the PR, where SonarQube, the evals and Claude Code Review run.
+#   3. code    right after the spec, in the same run, a fresh agent runs openspec-apply-change on that
+#              branch, reports progress in one issue comment, and the workflow opens the PR, where
+#              SonarQube, the evals and Claude Code Review run.
 #
-# The decisions (which issue, which step) are made without an LLM by tools/issue-agent, so a tick
+# The decisions (which issue, which step) are made without an LLM by tools/issue-agent, so an event
 # with nothing to do costs no tokens. State lives in labels and hidden comment markers; see
 # tools/issue-agent/src/state.ts and tools/issue-agent/README.md.
 #
@@ -16,17 +19,21 @@
 #   - secret ISSUE_AGENT_TOKEN: fine-grained PAT (or GitHub App token) with Contents, Issues and
 #     Pull requests read/write on this repo. Without it the workflow falls back to GITHUB_TOKEN, and
 #     GitHub does not start other workflows (SonarQube, evals, code review) for PRs it opens.
-#   - variable ISSUE_AGENT_MODEL (optional), e.g. claude-opus-5-5; ISSUE_AGENT_MAX_PER_RUN (default 2)
-# GitHub runs `schedule` only from the default branch, so this starts after the merge to main.
+#   - variable ISSUE_AGENT_MODEL (optional), e.g. claude-opus-5-5; ISSUE_AGENT_MAX_PER_RUN (default 2,
+#     only used by a manual run without an issue number)
+# Events that are not for the agent (comments on PRs, the agent's own comments, other label changes)
+# still show up in the Actions history as skipped runs: GitHub can't filter them before the run starts.
 name: Issue agent
 
 on:
-  schedule:
-    - cron: '*/10 * * * *'
+  issues:
+    types: [opened, reopened, unlabeled]
+  issue_comment:
+    types: [created]
   workflow_dispatch:
     inputs:
       issue:
-        description: Only look at this issue number (optional)
+        description: Only look at this issue number (empty = every open issue)
         required: false
 
 permissions: {}
@@ -38,11 +45,22 @@ env:
 
 jobs:
   dispatch:
+    # Only events meant for the agent: a new or reopened issue, the agent:blocked label removed, or a
+    # new issue comment (not on a PR, not the agent's own) from someone with write access.
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'issues'
+          && (github.event.action != 'unlabeled' || github.event.label.name == 'agent:blocked'))
+      || (github.event_name == 'issue_comment'
+          && !github.event.issue.pull_request
+          && !contains(github.event.comment.body, '<!-- issue-agent:')
+          && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # One dispatcher at a time, so two ticks never pick the same issue.
+    # One dispatcher per issue at a time, so two quick events never start the same step twice
+    # (the second one sees the agent:working lock and does nothing).
     concurrency:
-      group: issue-agent-dispatch
+      group: issue-agent-dispatch-${{ github.event.issue.number || 'manual' }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -61,7 +79,7 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ inputs.issue }}
+          ISSUE: ${{ github.event.issue.number || inputs.issue }}
           MAX: ${{ vars.ISSUE_AGENT_MAX_PER_RUN || '2' }}
         run: |
           actions=$(node tools/issue-agent/src/cli.ts plan --max="$MAX" ${ISSUE:+--issue=$ISSUE})
@@ -237,10 +255,11 @@ jobs:
             echo
             echo "Artifacts: [\`openspec/changes/$CHANGE\`]($TREE) on branch \`$BRANCH\`."
             echo
-            echo '_The coding agent starts on the next run. Add the `agent:off` label to stop here._'
+            echo '_The coding agent starts now._'
           } > body.md
           gh issue comment "$ISSUE" --body-file body.md
-          gh issue edit "$ISSUE" --add-label agent:ready-to-code --remove-label agent:refining --remove-label agent:working
+          # agent:working stays on: the code job below picks the issue up in this same run and releases it.
+          gh issue edit "$ISSUE" --add-label agent:ready-to-code --remove-label agent:refining
 
       - name: Release the lock and flag the failure
         if: failure() || cancelled()
@@ -250,16 +269,20 @@ jobs:
           🤖 The specification step failed ([run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})). Remove the \`agent:blocked\` label to retry."
 
   # ── 3. Implementation: openspec-apply-change + PR ─────────────────────────────────────────
+  # Runs for issues already marked agent:ready-to-code (a retry), or right after a successful spec job.
   code:
-    needs: dispatch
-    if: needs.dispatch.outputs.code != '[]' && needs.dispatch.outputs.code != ''
+    needs: [dispatch, spec]
+    if: >-
+      !cancelled() && (
+        (needs.dispatch.outputs.code != '[]' && needs.dispatch.outputs.code != '')
+        || (needs.spec.result == 'success' && needs.dispatch.outputs.spec != '[]'))
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
-        item: ${{ fromJSON(needs.dispatch.outputs.code) }}
+        item: ${{ fromJSON(needs.dispatch.outputs.code != '[]' && needs.dispatch.outputs.code || needs.dispatch.outputs.spec) }}
     permissions:
       contents: write
       issues: write
@@ -271,6 +294,12 @@ jobs:
       BRANCH: ${{ matrix.item.branch }}
       CHANGE: ${{ matrix.item.change }}
     steps:
+      # In a manual run over several issues one spec can fail while others pass: skip that issue here
+      # (the spec job already flagged it) instead of reporting a second failure.
+      - name: Check that the spec is ready
+        id: ready
+        run: |
+          gh issue view "$ISSUE" -R "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name' | grep -qx agent:ready-to-code
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.item.branch }}
@@ -367,7 +396,7 @@ jobs:
           gh issue edit "$ISSUE" --add-label agent:in-review --remove-label agent:ready-to-code --remove-label agent:working
 
       - name: Release the lock and flag the failure
-        if: failure() || cancelled()
+        if: (failure() || cancelled()) && steps.ready.outcome == 'success'
         run: |
           gh issue edit "$ISSUE" --remove-label agent:working --add-label agent:blocked
           gh issue comment "$ISSUE" --body "<!-- issue-agent:error -->
