@@ -113,6 +113,17 @@ Errors are logged as one JSON line (`event: "api.error"`) by `src/errorLog.ts`. 
 - Dates and numbers come from `Intl`; news titles stay in their original language.
 - `VITE_*` variables are baked in at build time (https only).
 
+## Issue agent (`tools/issue-agent`, `.github/workflows/issue-agent.yml`)
+
+- Every 10 min: refine (`/grill-me`) -> spec (`openspec-new-change` + `openspec-ff-change` on `feat/issue-<n>-<slug>`)
+  -> code (`openspec-apply-change`) -> PR. Full description in README "Issue agent".
+- `src/state.ts` is the pure state machine (labels + hidden `<!-- issue-agent:... -->` comment markers);
+  tests in `test/state.test.ts`. `src/cli.ts` runs on Node with type stripping (no install), so use only
+  erasable TypeScript there (no enums or parameter properties) and import with `.ts` extensions.
+- OpenSpec lives in `openspec/` (config in `openspec/config.yaml`); its skills are in `.agents/skills/openspec-*`,
+  linked from `.claude/skills/`. Refresh them with `openspec update`, not by hand. `grill-me` and `grilling`
+  are vendored from mattpocock/skills (MIT) in `.claude/skills/`.
+
 ## Deployment
 
 - Cloudflare Workers Builds deploys `aobtd-web`, `aobtd-api` and `aobtd-collector` from `main` on push

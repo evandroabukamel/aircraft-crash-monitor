@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "build": "tsc -b packages/core apps/collector apps/api && npm run build -w @aobtd/web",
-    "typecheck": "tsc -b packages/core apps/collector apps/api && npm run typecheck -w @aobtd/web",
+    "typecheck": "tsc -b packages/core apps/collector apps/api tools/issue-agent && npm run typecheck -w @aobtd/web",
     "test": "vitest run",
     "test:report": "vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=reports/junit.xml --reporter=vitest-sonar-reporter --outputFile.vitest-sonar-reporter=reports/sonar-tests.xml",
     "test:mutation": "stryker run",
