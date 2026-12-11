@@ -1,0 +1,15 @@
+schema: spec-driven
+
+context: |
+  Language: en
+  All artifacts must be written in en.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  Project: aobtd, a map of manned aircraft crashes (npm workspaces, TypeScript, ESM).
+  Read CLAUDE.md before writing any artifact: it has the layout, commands, database limits (TiDB)
+  and the rules for sources, extraction and i18n. README.md has the user docs.
+
+rules:
+  tasks:
+    - Order tasks so each one leaves the build green; write the failing test before the code.
+    - Name the verification command for each task (npm run typecheck, npx vitest run <app folder>).
+    - New UI strings go into all 10 locales; new sources go through a new migration and the README table.

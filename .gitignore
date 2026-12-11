@@ -10,3 +10,6 @@ reports/
 .dev.vars*
 .wrangler/
 .wrangler-dry/
+
+# Issue agent: context file the workflow writes for Claude
+.issue-agent/

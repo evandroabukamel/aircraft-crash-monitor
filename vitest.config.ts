@@ -10,7 +10,7 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ['{apps,packages}/*/test/**/*.test.{ts,tsx}'],
+    include: ['{apps,packages,tools}/*/test/**/*.test.{ts,tsx}'],
     // Component tests opt into jsdom with a `@vitest-environment jsdom` docblock; this file is a no-op elsewhere.
     setupFiles: ['./apps/web/test/setup.ts'],
     // Integration tests share the same database: they run sequentially.
