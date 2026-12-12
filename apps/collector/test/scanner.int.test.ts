@@ -3,6 +3,7 @@ import { createPool, migrate, type Db } from '@aobtd/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Geocoder } from '../src/geocode.js';
 import { loadSources, runDueScans, scanSource } from '../src/scanner.js';
+import { saveArticle } from '../src/store.js';
 
 const url = process.env.TEST_DATABASE_URL;
 const rss = readFileSync(new URL('./fixtures/feed.rss.xml', import.meta.url), 'utf8');
@@ -47,6 +48,18 @@ describe.skipIf(!url)('collection with PostgreSQL', () => {
 
     const again = await scanSource({ db, geocoder, fetchFn, now }, bbc!);
     expect(again.newArticles).toBe(0);
+  });
+
+  it('keeps the fields a data-fix PR corrected when a new article joins the accident', async () => {
+    const at = new Date('2026-11-05T12:00:00Z');
+    const place = { occurredAt: at, location: 'Austin, Texas', lat: 30.2672, lng: -97.7431, country: 'US' };
+    const first = await saveArticle(db, place, { sourceId: 1, url: 'https://example.org/1', title: 'Plane crash in Austin' });
+    await db.query('UPDATE accidents SET fatalities = 2, aircraft = $2, corrected_by_issue = 21 WHERE id = $1', [first!.accidentId, 'Cessna 172']);
+
+    const second = await saveArticle(db, { ...place, fatalities: 30, aircraft: 'Boeing 737' }, { sourceId: 1, url: 'https://example.org/2', title: 'Austin crash: 30 dead' });
+    expect(second).toEqual({ accidentId: first!.accidentId, created: false });
+    const { rows } = await db.query('SELECT fatalities, aircraft FROM accidents WHERE id = $1', [first!.accidentId]);
+    expect(rows[0]).toEqual({ fatalities: 2, aircraft: 'Cessna 172' });
   });
 
   it('scans each source only once per period', async () => {

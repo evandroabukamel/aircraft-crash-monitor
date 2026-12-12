@@ -42,7 +42,7 @@ A full backfill takes ~1.5 s per Google News request; run it in the background a
 - TiDB gaps: no `make_timestamptz`; `x ^ 2` errors when x < 0 (write `x * x`); `GROUP BY a.id` alone is rejected, so list every selected column.
   Compute time windows in TypeScript (`packages/core/src/time.ts`) and pass them as parameters.
   Don't write tests for TiDB quirks.
-- Schema: `packages/core/migrations/001_init.sql`. Tables: `sources`, `accidents`, `articles`
+- Schema: `packages/core/migrations/001_init.sql`. Tables: `sources`, `accidents` (`corrected_by_issue` set by data-fix PRs), `articles`
   (URL unique, stores the **title only**), `scan_runs`, `geocode_cache`, `schema_migrations`.
 - Migrations don't run on Workers. Apply them with `npm run db:migrate`; `backfill.ts` also applies them.
   Migrations are append-only: add `NNN_name.sql` and never edit an applied one.
@@ -120,6 +120,11 @@ Errors are logged as one JSON line (`event: "api.error"`) by `src/errorLog.ts`. 
 - `src/state.ts` is the pure state machine (labels + hidden `<!-- issue-agent:... -->` comment markers);
   tests in `test/state.test.ts`. `src/cli.ts` runs on Node with type stripping (no install), so use only
   erasable TypeScript there (no enums or parameter properties) and import with `.ts` extensions.
+- Data reports (`Wrong data: accident #N` titles or the `data-error` label) skip grill/spec: the `fix` job
+  opens an `agent:data-fix` PR with `packages/core/migrations/NNN_fix_issue_<n>.sql` and/or an `extract.ts`
+  fix; merging runs `.github/workflows/data-fix.yml` (`db:migrate`, plus `repair` when rules changed).
+  `checkFixSql` in `src/state.ts` limits that SQL to single-row edits of `accidents`/`articles`, and
+  `accidents.corrected_by_issue` (migration 004) makes `store.ts` and `repair.ts` keep corrected fields.
 - OpenSpec lives in `openspec/` (config in `openspec/config.yaml`); its skills are in `.agents/skills/openspec-*`,
   linked from `.claude/skills/`. Refresh them with `openspec update`, not by hand. `grill-me` and `grilling`
   are vendored from mattpocock/skills (MIT) in `.claude/skills/`.

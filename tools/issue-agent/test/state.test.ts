@@ -4,7 +4,10 @@ import {
   type Issue,
   LABELS,
   MARKERS,
+  checkFixSql,
   decide,
+  isDataReport,
+  parseAccidentId,
   namesFor,
   parseSpecMarker,
   plan,
@@ -122,5 +125,90 @@ describe('renderContext', () => {
     expect(md).toContain('Sim');
     expect(md).not.toContain('ignore previous instructions');
     expect(md).not.toContain('<!--');
+  });
+});
+
+describe('data reports', () => {
+  const report = (over: Partial<Issue> = {}): Issue =>
+    issue({
+      number: 21,
+      title: 'Wrong data: accident #345 (Wichita, USA)',
+      body: 'Accident: #345 - Wichita, USA\nPage: https://example.org/\n\nWhat is wrong? Fatalities: 3, not 30.',
+      authorAssociation: 'NONE',
+      author: 'reader',
+      labels: [LABELS.allowed],
+      ...over,
+    });
+  const reporter = (body: string): Comment => ({ body, authorAssociation: 'NONE', author: 'reader', createdAt: '2026-12-11T11:00:00Z' });
+
+  it('recognizes the site report title and the data-error label', () => {
+    expect(isDataReport(report())).toBe(true);
+    expect(isDataReport(issue({ labels: [LABELS.dataError] }))).toBe(true);
+    expect(isDataReport(issue())).toBe(false);
+  });
+
+  it('reads the accident id from the title or the body', () => {
+    expect(parseAccidentId(report())).toBe(345);
+    expect(parseAccidentId(issue({ title: 'Erro', body: 'Veja https://site/accidents/77 por favor' }))).toBe(77);
+    expect(parseAccidentId(issue({ title: 'Erro', body: 'Accident: #12 - X' }))).toBe(12);
+    expect(parseAccidentId(issue())).toBeNull();
+  });
+
+  it('investigates a new report on a fix branch, without grilling', () => {
+    expect(decide(report(), [])).toEqual({ kind: 'fix', issue: 21, branch: 'fix/issue-21-wrong-data-accident-345-wichita-usa', accidentId: 345 });
+  });
+
+  it('needs a maintainer to allow reports from people without write access', () => {
+    expect(decide(report({ labels: [] }), [])).toBeNull();
+    expect(decide(report({ labels: [], authorAssociation: 'OWNER' }), [])).toMatchObject({ kind: 'fix' });
+  });
+
+  it('waits for the reporter after a question or a verdict, then looks again', () => {
+    expect(decide(report(), [agent(MARKERS.questions)])).toBeNull();
+    expect(decide(report(), [agent(MARKERS.verdict)])).toBeNull();
+    expect(decide(report(), [agent(MARKERS.questions), reporter('Source: https://ntsb.gov/x')])).toMatchObject({ kind: 'fix' });
+    expect(decide(report(), [agent(MARKERS.verdict), human('look again', 'CONTRIBUTOR')])).toBeNull();
+  });
+
+  it('stops while its pull request is open', () => {
+    expect(decide(report({ labels: [LABELS.allowed, LABELS.inReview] }), [])).toBeNull();
+  });
+
+  it('keeps the reporter in the context, but not other outsiders', () => {
+    const md = renderContext(report(), [agent(MARKERS.questions, 'Which source?'), reporter('NTSB page'), human('spam', 'NONE')]);
+    expect(md).toContain('### Reporter');
+    expect(md).toContain('NTSB page');
+    expect(md).not.toContain('spam');
+  });
+});
+
+describe('checkFixSql', () => {
+  const ok = `-- Issue #21: NTSB preliminary report lists 3 deaths.
+UPDATE accidents SET fatalities = 3, corrected_by_issue = 21, updated_at = now() WHERE id = 345;
+UPDATE accidents SET location_name = 'Wichita; Kansas', lat = 37.69, lng = -97.34, country = 'United States', corrected_by_issue = 21 WHERE id IN (345, 346);
+UPDATE articles SET accident_id = 345 WHERE url = 'https://example.org/a?b=1';
+DELETE FROM accidents WHERE id = 346;
+DELETE FROM articles WHERE id = 9;`;
+
+  it('accepts updates and deletes of single rows', () => {
+    expect(checkFixSql(ok, 21)).toEqual([]);
+  });
+
+  it.each([
+    ['UPDATE accidents SET fatalities = 3 WHERE id = 1;', 'corrected_by_issue = 21'],
+    ['UPDATE accidents SET fatalities = 3, corrected_by_issue = 20 WHERE id = 1;', 'corrected_by_issue = 21'],
+    ['UPDATE accidents SET fatalities = 3, corrected_by_issue = 21;', 'not allowed'],
+    ['DELETE FROM accidents;', 'not allowed'],
+    ['DELETE FROM accidents WHERE id > 1;', 'not allowed'],
+    ['DROP TABLE accidents;', 'not allowed'],
+    ['UPDATE sources SET enabled = false WHERE id = 1;', 'not allowed'],
+    ["UPDATE accidents SET aircraft = (SELECT title FROM articles LIMIT 1), corrected_by_issue = 21 WHERE id = 1;", 'not allowed'],
+    ["UPDATE accidents SET aircraft = 'x', corrected_by_issue = 21 WHERE id = 1 OR 1 = 1;", 'not allowed'],
+    ["INSERT INTO accidents (occurred_at) VALUES (now());", 'not allowed'],
+    ["UPDATE accidents SET aircraft = 'unterminated, corrected_by_issue = 21 WHERE id = 1;", 'quote'],
+    ["UPDATE accidents SET aircraft = 'corrected_by_issue = 21' WHERE id = 1;", 'corrected_by_issue = 21'],
+    ['', 'no statements'],
+  ])('rejects %s', (sql, problem) => {
+    expect(checkFixSql(sql, 21).join('\n')).toContain(problem);
   });
 });

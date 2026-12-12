@@ -331,6 +331,36 @@ still appear in the Actions history as skipped runs, because GitHub can't filter
 starts. If you post two comments in quick succession while the agent is working, comment again
 after its reply if it missed the second one.
 
+### Data reports (wrong accident data)
+
+The site's "report an error" link opens an issue titled `Wrong data: accident #N`. Those issues, and any
+issue labeled `data-error`, skip the refinement and the spec and go to one step, `fix`:
+
+1. The agent reads the report, the discussion and the stored record of the accident (from the public API
+   at `AOBTD_API_URL`, so it never sees database credentials), and checks the claim against the article
+   links, official bodies and reliable outlets.
+2. It then does one of three things:
+   - asks the reporter a question (the reporter's reply starts another look, even without write access);
+   - explains why nothing changes (the data is right, or no reliable source backs the report);
+   - opens a pull request labeled `agent:data-fix` with the correction: a migration
+     `packages/core/migrations/NNN_fix_issue_<n>.sql` for facts of that record (location, date, aircraft,
+     fatalities, article on the wrong accident, duplicate) and/or an extraction rule fix with its test in
+     `test/extract.test.ts` when the extractor misread the title.
+3. When you merge that PR, `.github/workflows/data-fix.yml` applies it to the production database with the
+   project's commands: `npm run db:migrate`, plus `npm run repair -w @aobtd/collector` when the rules
+   changed. It reports the result on the PR and on the issue.
+
+Safeguards: the SQL may only update or delete single rows of `accidents` and `articles` by id (or article
+URL), with literal values and no subqueries; `node tools/issue-agent/src/cli.ts check-fix <issue> <file>`
+enforces this when the PR is opened and again before the database is touched. Every corrected accident
+gets `corrected_by_issue`, so later scans and `repair` don't overwrite the corrected fields. Reports from
+people without write access wait until a maintainer adds the `agent:allowed` label, so strangers can't
+spend the agent's tokens. Always review the SQL and its sources before merging: the report came from an issue.
+
+Extra setup: the repository variable `AOBTD_API_URL` (public API origin) and an environment `production`
+with the secret `DATABASE_URL` (optionally the variable `GEOCODER_USER_AGENT`, and required reviewers).
+*Actions > Data fix > Run workflow* re-applies a merged PR by number.
+
 ## API
 
 | Route | Response |

@@ -1,0 +1,116 @@
+# Data fix: applies a merged agent:data-fix pull request to the production database.
+#
+# The issue agent (issue-agent.yml, job `fix`) opens these PRs from data reports. Merging one to main runs,
+# with the project's own commands:
+#   - `npm run db:migrate`                     applies the PR's packages/core/migrations/NNN_fix_issue_<n>.sql
+#   - `npm run repair -w @aobtd/collector`     when the PR changed the extraction rules (or asked for it),
+#                                              re-applying them to the stored accidents
+# and reports the result on the PR and on the issue. Before touching the database it checks the SQL again
+# (tools/issue-agent check-fix): only single-row edits of accidents and articles may run.
+#
+# Setup: create the environment `production` (Settings > Environments; optionally with required reviewers)
+# with the secret DATABASE_URL (the production connection string) and, optionally, the variable
+# GEOCODER_USER_AGENT used by repair for Nominatim.
+# Actions > Data fix > Run workflow re-applies a merged PR by number (migrations already applied are skipped).
+name: Data fix
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Number of the merged agent:data-fix pull request
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: data-fix
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'agent:data-fix'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number || inputs.pr }}
+    steps:
+      - name: Read the pull request
+        id: pr
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > pr.json
+          [ "$(jq -r .merged pr.json)" = "true" ] || { echo "::error::#$PR is not merged"; exit 1; }
+          jq -e '.labels | map(.name) | index("agent:data-fix")' pr.json >/dev/null || { echo "::error::#$PR has no agent:data-fix label"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | select(.status != "removed") | .filename' > files.txt
+          issue=$(jq -r '.body // ""' pr.json | grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+' | head -1)
+          repair=false
+          grep -qx 'apps/collector/src/extract.ts' files.txt && repair=true
+          jq -r '.body // ""' pr.json | grep -q '<!-- issue-agent:data-fix repair=true -->' && repair=true
+          echo "issue=$issue" >> "$GITHUB_OUTPUT"
+          echo "repair=$repair" >> "$GITHUB_OUTPUT"
+          echo "sha=$(jq -r .merge_commit_sha pr.json)" >> "$GITHUB_OUTPUT"
+          echo "sql=$(grep -E '^packages/core/migrations/[0-9]{3}_fix_issue_[0-9]+\.sql$' files.txt | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+          cat files.txt
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pr.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Check the SQL again
+        if: steps.pr.outputs.sql != ''
+        env:
+          ISSUE: ${{ steps.pr.outputs.issue }}
+          SQL: ${{ steps.pr.outputs.sql }}
+        run: |
+          [ -n "$ISSUE" ] || { echo "::error::the PR body does not name its issue (Closes #n)"; exit 1; }
+          node tools/issue-agent/src/cli.ts check-fix "$ISSUE" $SQL
+
+      - name: Apply the migrations
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run db:migrate 2>&1 | tee migrate.log
+
+      - name: Re-apply the extraction rules
+        if: steps.pr.outputs.repair == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GEOCODER_USER_AGENT: ${{ vars.GEOCODER_USER_AGENT }}
+        run: npm run repair -w @aobtd/collector 2>&1 | tee repair.log
+
+      - name: Report
+        if: always()
+        env:
+          ISSUE: ${{ steps.pr.outputs.issue }}
+          OUTCOME: ${{ job.status }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo '<!-- issue-agent:data-fix-applied -->'
+            if [ "$OUTCOME" = "success" ]; then
+              echo "**🤖 Data fix applied to the database** ([run]($RUN))"
+            else
+              echo "**🤖 Data fix failed: the database may be unchanged** ([run]($RUN)). Fix the cause and use *Actions > Data fix > Run workflow* with PR $PR."
+            fi
+            for f in migrate.log repair.log; do
+              [ -f "$f" ] || continue
+              echo; echo '```'; grep -E 'migration applied|up to date|^ok$|\[repair\]|Error' "$f" | tail -20; echo '```'
+            done
+          } > body.md
+          gh pr comment "$PR" --body-file body.md || true
+          [ -z "$ISSUE" ] || gh issue comment "$ISSUE" --body-file body.md || true

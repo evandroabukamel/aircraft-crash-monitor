@@ -66,11 +66,11 @@ export async function saveArticle(
     let created = false;
     if (match.rows[0]) {
       accidentId = match.rows[0].id;
-      // Fills in data the new article brings and the earlier one lacked.
+      // Fills in data the new article brings and the earlier one lacked, unless a maintainer corrected it.
       await client.query(
         `UPDATE accidents SET
-           aircraft   = COALESCE(aircraft, $2),
-           fatalities = GREATEST(fatalities, $3::int),
+           aircraft   = CASE WHEN corrected_by_issue IS NULL THEN COALESCE(aircraft, $2) ELSE aircraft END,
+           fatalities = CASE WHEN corrected_by_issue IS NULL THEN GREATEST(fatalities, $3::int) ELSE fatalities END,
            updated_at = now()
          WHERE id = $1`,
         [accidentId, candidate.aircraft ?? null, candidate.fatalities ?? null],
