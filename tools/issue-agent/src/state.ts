@@ -155,7 +155,7 @@ function decideDataReport(issue: Issue, comments: Comment[]): Action | null {
   return { kind: 'fix', issue: issue.number, branch: `fix/issue-${issue.number}-${slugify(issue.title)}`, accidentId: parseAccidentId(issue) };
 }
 
-/** Actions for every issue, oldest first, capped so one tick never starts too many agents. */
+/** Actions for every issue, oldest first, capped so one manual run never starts too many agents. */
 export function plan(items: { issue: Issue; comments: Comment[] }[], max: number): Action[] {
   return [...items]
     .sort((a, b) => a.issue.number - b.issue.number)

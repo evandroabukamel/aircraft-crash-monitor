@@ -115,6 +115,8 @@ Settings per Worker:
 
 **API error logs.** The API logs only failures: one JSON object per error (`event: "api.error"`) with the error (name, message, stack, database code, cause chain; passwords in connection strings masked), the request (method, path, query, `cf-ray`, data center, country, origin, user agent) and how long it ran. A 500 response carries the same `cf-ray` as `requestId`, so a user's report leads to the log line. They show up in Workers Logs (Observability, searchable by field) and, with `logpush: true`, in a **Workers trace events** Logpush job, which you create once in the dashboard (Analytics & Logs -> Logpush; Workers Paid plan).
 
+**Preview builds (pull requests).** Workers Builds uploads every non-production branch as a Worker Preview, and Wrangler refuses to do that without a `previews` block in `wrangler.jsonc`. Previews inherit nothing from production except assets, compatibility settings and placement, so each config declares what its preview needs: the API and collector keep smart placement; the site keeps its service binding to the deployed `aobtd-api` (a binding can't reach another Worker's preview). Cron triggers never run in a preview, so a branch doesn't scan sources. Secrets aren't inherited either: for a working API preview, set `DATABASE_URL` once with `npx wrangler preview base-config secret put DATABASE_URL` in `apps/api`, pointing at a database you are fine exposing to branch code.
+
 Deploy `aobtd-api` before `aobtd-web` the first time: the web Worker's service binding needs the API Worker to exist. Migrations do not run on Workers; apply them with `npm run db:migrate` (with `DATABASE_URL` set) before deploying a change that needs them.
 
 To run the Workers locally (workerd), put the secrets in a `.dev.vars` file next to each `wrangler.jsonc` (ignored by git), build the site, then:
@@ -297,32 +299,37 @@ The Langfuse agent skill ([langfuse/skills](https://github.com/langfuse/skills),
 
 ## Issue agent (issues to pull requests)
 
-The workflow `.github/workflows/issue-agent.yml` runs every 10 minutes and takes each open issue
-written by someone with write access through three steps, reporting on the issue as it goes:
+The workflow `.github/workflows/issue-agent.yml` takes each issue written by someone with write
+access through three steps, reporting on the issue as it goes. It doesn't poll: GitHub starts it when
+an issue is opened or reopened, when someone with write access comments on an issue, and when the
+`agent:blocked` label is removed (retry).
 
 | Step | What runs | Moves on when |
 |---|---|---|
 | Refinement | `/grill-me` reads the issue and its comments and posts one round of numbered questions, each with a recommended answer. When nothing is left open it posts a summary | you comment `/approve` (also skips the remaining questions) |
 | Specification | creates the branch `feat/issue-<n>-<slug>`, runs `openspec-new-change` and `openspec-ff-change`, and pushes `openspec/changes/issue-<n>-<slug>/` (proposal, specs, design, tasks) | the artifacts validate (`openspec validate`) |
-| Implementation | a new agent runs `openspec-apply-change`, commits task by task and keeps one progress comment up to date on the issue | it finishes: the workflow opens the PR (`Closes #n`; a draft if tasks are left), where Claude Code Review, SonarQube and the evals run |
+| Implementation | right after the spec, in the same run, a new agent runs `openspec-apply-change`, commits task by task and keeps one progress comment up to date on the issue | it finishes: the workflow opens the PR (`Closes #n`; a draft if tasks are left), where Claude Code Review, SonarQube and the evals run |
 
 The scheduling decisions are made without an LLM by `tools/issue-agent` (`node tools/issue-agent/src/cli.ts plan`),
-so a tick with nothing to do costs no tokens. The state lives in labels: `agent:refining`,
+so an event with nothing to do costs no tokens. The state lives in labels: `agent:refining`,
 `agent:ready-to-code`, `agent:in-review`, the lock `agent:working`, `agent:blocked` (a step failed:
 remove it to retry) and `agent:off` (opt an issue out). Only comments from the owner, members and
 collaborators reach the agents.
 
 Setup, in *Settings > Secrets and variables > Actions*:
 
-- `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`), and the
+- `CLAUDE_CODE_AUTH_TOKEN` (a Claude subscription token from `claude setup-token`) or `ANTHROPIC_API_KEY`, and the
   [Claude GitHub App](https://github.com/apps/claude) installed on the repository.
 - `ISSUE_AGENT_TOKEN`: a fine-grained personal access token (or GitHub App token) with Contents, Issues
   and Pull requests read/write. GitHub doesn't start other workflows for pull requests opened with the
   default `GITHUB_TOKEN`, so without it the code review and SonarQube don't run on the agent's PRs.
 - Optional variables: `ISSUE_AGENT_MODEL` (for example `claude-opus-5-5`) and `ISSUE_AGENT_MAX_PER_RUN` (default 2).
 
-GitHub runs scheduled workflows only from the default branch, so the agent starts once this is on
-`main`. *Actions > Issue agent > Run workflow* runs it at once, optionally for one issue.
+*Actions > Issue agent > Run workflow* runs it by hand, for one issue or for every open one. Events
+that aren't for the agent (comments on pull requests, the agent's own comments, other label changes)
+still appear in the Actions history as skipped runs, because GitHub can't filter them before a run
+starts. If you post two comments in quick succession while the agent is working, comment again
+after its reply if it missed the second one.
 
 ### Data reports (wrong accident data)
 
