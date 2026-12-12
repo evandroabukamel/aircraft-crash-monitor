@@ -35,6 +35,13 @@ describe('extraction', () => {
     expect(extractLocations('Plane crashed in March, NTSB says')).toEqual([]);
   });
 
+  it('does not read injured counts as deaths (issue #15)', () => {
+    expect(extractFatalities('Tragédia! Helicóptero cai em estrada no interior de São Paulo e deixa 3 feridos - Terra')).toBe(0);
+    expect(extractFatalities('Helicóptero cai e pega fogo em rodovia no interior de São Paulo; três pessoas ficam feridas')).toBe(0);
+    expect(extractFatalities('Plane crash leaves 3 injured')).toBe(0);
+    expect(extractFatalities('Avião cai e deixa dois mortos')).toBe(2);
+  });
+
   it('extracts fatalities', () => {
     expect(extractFatalities('Small plane crashes, killing 2')).toBe(2);
     expect(extractFatalities('Crash leaves three dead')).toBe(3);
