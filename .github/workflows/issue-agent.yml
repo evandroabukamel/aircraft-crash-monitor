@@ -255,6 +255,12 @@ jobs:
             --allowedTools "Read,Glob,Grep,Edit,Write,Skill,Task,Bash(openspec:*)"
             --json-schema '{"type":"object","properties":{"summary":{"type":"string","description":"3 to 6 lines on the change, in the language of the issue"}},"required":["summary"]}'
 
+      # claude-code-action rewrites the origin URL with its own GitHub App token and revokes that token
+      # when it finishes, so a later push fails with "Invalid username or token". Restore the plain URL:
+      # git then authenticates with the checkout token (ISSUE_AGENT_TOKEN or GITHUB_TOKEN) again.
+      - name: Restore the checkout credentials
+        run: git remote set-url origin "${{ github.server_url }}/${{ github.repository }}.git"
+
       - name: Validate, commit and push the artifacts
         run: |
           test -f "openspec/changes/$CHANGE/tasks.md" || { echo "::error::tasks.md was not written"; exit 1; }
@@ -369,6 +375,12 @@ jobs:
             ${{ vars.ISSUE_AGENT_MODEL && format('--model {0}', vars.ISSUE_AGENT_MODEL) || '' }}
             --allowedTools "Read,Glob,Grep,Edit,Write,Skill,Task,TodoWrite,Bash(openspec:*),Bash(npm run typecheck),Bash(npm test),Bash(npx vitest run:*),Bash(npx tsc:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(node tools/issue-agent/src/cli.ts progress:*)"
             --json-schema '{"type":"object","properties":{"allTasksDone":{"type":"boolean"},"prTitle":{"type":"string","description":"Conventional-commit style PR title, in English"},"prSummary":{"type":"string","description":"What changed and how it was tested, in English Markdown"}},"required":["allTasksDone","prTitle","prSummary"]}'
+
+      # claude-code-action rewrites the origin URL with its own GitHub App token and revokes that token
+      # when it finishes, so a later push fails with "Invalid username or token". Restore the plain URL:
+      # git then authenticates with the checkout token (ISSUE_AGENT_TOKEN or GITHUB_TOKEN) again.
+      - name: Restore the checkout credentials
+        run: git remote set-url origin "${{ github.server_url }}/${{ github.repository }}.git"
 
       - name: Push and open the pull request
         id: pr
@@ -515,6 +527,12 @@ jobs:
             ${{ vars.ISSUE_AGENT_MODEL && format('--model {0}', vars.ISSUE_AGENT_MODEL) || '' }}
             --allowedTools "Read,Glob,Grep,Edit,Write,WebFetch,WebSearch,Bash(npx vitest run:*),Bash(node tools/issue-agent/src/cli.ts check-fix:*),Bash(ls:*),Bash(git status:*),Bash(git diff:*)"
             --json-schema '{"type":"object","properties":{"status":{"type":"string","enum":["questions","no-change","fix"]},"comment":{"type":"string"},"runRepair":{"type":"boolean"},"prTitle":{"type":"string","description":"Conventional-commit style, in English"},"prSummary":{"type":"string","description":"English Markdown: what was wrong, before/after table, sources, tests"}},"required":["status","comment","runRepair","prTitle","prSummary"]}'
+
+      # claude-code-action rewrites the origin URL with its own GitHub App token and revokes that token
+      # when it finishes, so a later push fails with "Invalid username or token". Restore the plain URL:
+      # git then authenticates with the checkout token (ISSUE_AGENT_TOKEN or GITHUB_TOKEN) again.
+      - name: Restore the checkout credentials
+        run: git remote set-url origin "${{ github.server_url }}/${{ github.repository }}.git"
 
       - name: Check, commit and open the pull request
         id: pr
