@@ -15,7 +15,7 @@
 # tools/issue-agent/src/state.ts and tools/issue-agent/README.md.
 #
 # Setup (Settings > Secrets and variables > Actions):
-#   - secret ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`)
+#   - secret CLAUDE_CODE_AUTH_TOKEN (a Claude subscription token from `claude setup-token`) or ANTHROPIC_API_KEY
 #   - secret ISSUE_AGENT_TOKEN: fine-grained PAT (or GitHub App token) with Contents, Issues and
 #     Pull requests read/write on this repo. Without it the workflow falls back to GITHUB_TOKEN, and
 #     GitHub does not start other workflows (SonarQube, evals, code review) for PRs it opens.
@@ -127,7 +127,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_AUTH_TOKEN }}
           prompt: |
             /grill-me
             You are refining GitHub issue #${{ matrix.item.issue }} of this repository, asynchronously.
@@ -213,7 +213,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_AUTH_TOKEN }}
           prompt: |
             Write the OpenSpec change for GitHub issue #${{ matrix.item.issue }}. The branch ${{ matrix.item.branch }} is checked out.
             Read ${{ env.CONTEXT_FILE }}: the issue and its refinement. The latest "Agent" summary and the maintainer's
@@ -326,7 +326,7 @@ jobs:
           ISSUE_AGENT_PROGRESS_COMMENT: ${{ steps.progress.outputs.id }}
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_AUTH_TOKEN }}
           prompt: |
             Implement the OpenSpec change "${{ matrix.item.change }}" for GitHub issue #${{ matrix.item.issue }}.
             The branch ${{ matrix.item.branch }} is checked out and dependencies are installed.

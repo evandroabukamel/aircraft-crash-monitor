@@ -316,7 +316,7 @@ collaborators reach the agents.
 
 Setup, in *Settings > Secrets and variables > Actions*:
 
-- `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`), and the
+- `CLAUDE_CODE_AUTH_TOKEN` (a Claude subscription token from `claude setup-token`) or `ANTHROPIC_API_KEY`, and the
   [Claude GitHub App](https://github.com/apps/claude) installed on the repository.
 - `ISSUE_AGENT_TOKEN`: a fine-grained personal access token (or GitHub App token) with Contents, Issues
   and Pull requests read/write. GitHub doesn't start other workflows for pull requests opened with the
