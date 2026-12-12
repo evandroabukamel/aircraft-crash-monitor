@@ -27,7 +27,7 @@
 #   - secret ISSUE_AGENT_TOKEN: fine-grained PAT (or GitHub App token) with Contents, Issues and
 #     Pull requests read/write on this repo. Without it the workflow falls back to GITHUB_TOKEN, and
 #     GitHub does not start other workflows (SonarQube, evals, code review) for PRs it opens.
-#   - variable ISSUE_AGENT_MODEL (optional), e.g. claude-opus-5-5; ISSUE_AGENT_MAX_PER_RUN (default 2),
+#   - variable ISSUE_AGENT_MODEL (optional), e.g. claude-opus-5-5; ISSUE_AGENT_MAX_PER_RUN (default 2,
 #     only used by a manual run without an issue number)
 #   - variable AOBTD_API_URL: public origin of the API (e.g. https://api.example.org), so the fix agent
 #     reads the stored accident without database credentials
