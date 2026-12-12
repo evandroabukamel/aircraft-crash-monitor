@@ -83,13 +83,16 @@ const FRENCH_NUMBER_WORDS: Record<string, number> = {
   un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10,
 };
 
+// "deixa 3 feridos" / "leaves 3 injured": the number counts injuries, not deaths.
+const NOT_INJURED = '(?!\\s+(?:people\\s+|persons\\s+|pessoas\\s+)?(?:injured|hurt|wounded|ferid[oa]s?))';
+
 export function extractFatalities(text: string): number | undefined {
   const num = '(\\d{1,4}|' + Object.keys(NUMBER_WORDS).join('|') + ')';
   const value = (v: string) => NUMBER_WORDS[v.toLowerCase()] ?? Number(v);
   const patterns = [
-    new RegExp(`\\b(?:kill(?:s|ed|ing)?|leaves?|left)\\s+(?:all\\s+)?${num}\\b`, 'i'),
+    new RegExp(`\\b(?:kill(?:s|ed|ing)?|leaves?|left)\\s+(?:all\\s+)?${num}\\b${NOT_INJURED}`, 'i'),
     new RegExp(`\\b${num}\\s+(?:people\\s+|persons\\s+|passengers\\s+|pessoas\\s+)?(?:killed|dead|die[sd]?|fatalities|mortos?|mortas?|mortes|morrem|morreram|v[íi]timas fatais|morts?|tote?)\\b`, 'i'),
-    new RegExp(`\\b(?:mata|matou|deixa|deixou)\\s+${num}\\b`, 'i'),
+    new RegExp(`\\b(?:mata|matou|deixa|deixou)\\s+${num}\\b${NOT_INJURED}`, 'i'),
   ];
   for (const re of patterns) {
     const m = text.match(re);
@@ -118,7 +121,7 @@ export function extractFatalities(text: string): number | undefined {
     return aboard?.[1] ? value(aboard[1]) : undefined;
   }
   // Only survivors or injuries reported ("injuring 3", "no casualties", "piloto sobrevivente"): no deaths.
-  if (/\b(no (?:one )?(?:injuries|hurt|injured)|no (?:casualties|fatalities|deaths)|injuring \d+|\d+ (?:people )?injured|sem feridos|sem mortos|ningu[ée]m (?:morreu|se feriu)|survive[ds]|sobrevive(?:u|ram|m)?|sobreviventes?|glimpflich|keine toten|aucune victime|sans faire de victimes?)\b/i.test(text)) return 0;
+  if (/\b(no (?:one )?(?:injuries|hurt|injured)|no (?:casualties|fatalities|deaths)|injuring \d+|\d+ (?:people )?injured|sem feridos|sem mortos|(?:\d+|dois|duas|tr[êe]s|quatro|cinco) (?:pessoas )?ferid[oa]s|pessoas ficam feridas|ficam feridos|ficaram feridos|leaves? \d+ injured|ningu[ée]m (?:morreu|se feriu)|survive[ds]|sobrevive(?:u|ram|m)?|sobreviventes?|glimpflich|keine toten|aucune victime|sans faire de victimes?)\b/i.test(text)) return 0;
   return undefined;
 }
 
