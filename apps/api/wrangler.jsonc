@@ -10,6 +10,10 @@
   "alias": { "@aobtd/core": "../../packages/core/src/index.ts" },
   // Run next to the database rather than next to the visitor: one query round trip per request.
   "placement": { "mode": "smart" },
+  // Worker Previews (PR branches) inherit nothing but assets, compatibility and placement; Workers
+  // Builds refuses to upload a preview without this block. Secrets come from `wrangler preview
+  // base-config secret put`, not from production.
+  "previews": { "placement": { "mode": "smart" } },
   // Workers Logs: only what the code logs (errors, as JSON objects); no per-request invocation logs.
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   // Ships each invocation's errors (Logs, Exceptions, Outcome) to the account's

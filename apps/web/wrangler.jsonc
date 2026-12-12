@@ -14,5 +14,9 @@
   },
   // The API Worker, reached in-process: the browser only ever talks to this origin.
   "services": [{ "binding": "API", "service": "aobtd-api" }],
+  // Worker Previews (PR branches) inherit no bindings, and Workers Builds fails without this block.
+  // The preview's /api/* goes to the deployed API Worker (read-only), since a service binding
+  // cannot target another Worker's preview.
+  "previews": { "services": [{ "binding": "API", "service": "aobtd-api" }] },
   "observability": { "enabled": true }
 }
