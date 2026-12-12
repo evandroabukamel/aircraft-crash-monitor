@@ -38,7 +38,7 @@ name: Issue agent
 
 on:
   issues:
-    types: [opened, reopened, unlabeled]
+    types: [opened, reopened, labeled, unlabeled]
   issue_comment:
     types: [created]
   workflow_dispatch:
@@ -56,16 +56,22 @@ env:
 
 jobs:
   dispatch:
-    # Only events meant for the agent: a new or reopened issue, the agent:blocked label removed, or a
-    # new issue comment (not on a PR, not the agent's own) from someone with write access.
+    # Only events meant for the agent: a new or reopened issue, the agent:blocked label removed, the
+    # agent:allowed or data-error label added (data reports), or a new issue comment (not on a PR, not the
+    # agent's own) from someone with write access or from the issue's author (a reporter answering the
+    # data-fix agent; the planner ignores it on any other kind of issue, so it costs no tokens).
     if: >-
       github.event_name == 'workflow_dispatch'
       || (github.event_name == 'issues'
-          && (github.event.action != 'unlabeled' || github.event.label.name == 'agent:blocked'))
+          && (contains(fromJSON('["opened","reopened"]'), github.event.action)
+              || (github.event.action == 'unlabeled' && github.event.label.name == 'agent:blocked')
+              || (github.event.action == 'labeled'
+                  && contains(fromJSON('["agent:allowed","data-error"]'), github.event.label.name))))
       || (github.event_name == 'issue_comment'
           && !github.event.issue.pull_request
           && !contains(github.event.comment.body, '<!-- issue-agent:')
-          && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+          && (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+              || github.event.comment.user.login == github.event.issue.user.login))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # One dispatcher per issue at a time, so two quick events never start the same step twice
