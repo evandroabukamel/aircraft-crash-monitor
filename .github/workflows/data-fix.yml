@@ -5,8 +5,10 @@
 #   - `npm run db:migrate`                     applies the PR's packages/core/migrations/NNN_fix_issue_<n>.sql
 #   - `npm run repair -w @aobtd/collector`     when the PR changed the extraction rules (or asked for it),
 #                                              re-applying them to the stored accidents
-# and reports the result on the PR and on the issue. Before touching the database it checks the SQL again
-# (tools/issue-agent check-fix): only single-row edits of accidents and articles may run.
+# and reports the result on the PR and on the issue. Before touching the database it checks the PR again:
+# it may only change the correction migration and the extraction rules (anything else, such as a workflow
+# or a package script pushed to the branch later, stops the run), and the SQL must pass
+# tools/issue-agent check-fix (only single-row edits of accidents and articles).
 #
 # Setup: create the environment `production` (Settings > Environments; optionally with required reviewers)
 # with the secret DATABASE_URL (the production connection string) and, optionally, the variable
@@ -52,24 +54,36 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > pr.json
           [ "$(jq -r .merged pr.json)" = "true" ] || { echo "::error::#$PR is not merged"; exit 1; }
           jq -e '.labels | map(.name) | index("agent:data-fix")' pr.json >/dev/null || { echo "::error::#$PR has no agent:data-fix label"; exit 1; }
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | select(.status != "removed") | .filename' > files.txt
-          issue=$(jq -r '.body // ""' pr.json | grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+' | head -1)
+          [ "$(jq -r .changed_files pr.json)" -le 3 ] || { echo "::error::#$PR changes more files than a data fix may"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | "\(.status) \(.filename)"' > changes.txt
+          cut -d' ' -f2- changes.txt > files.txt
+          issue=$(jq -r '.body // ""' pr.json | grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+' | head -1 || true)
+          [ -n "$issue" ] || { echo "::error::the PR body does not name its issue (Closes #n)"; exit 1; }
+          # Only what the fix agent may write, added or modified (never removed or renamed).
+          while read -r status file; do
+            case "$status $file" in
+              "added packages/core/migrations/"[0-9][0-9][0-9]"_fix_issue_$issue.sql"|"modified packages/core/migrations/"[0-9][0-9][0-9]"_fix_issue_$issue.sql") ;;
+              "modified apps/collector/src/extract.ts"|"modified apps/collector/test/extract.test.ts") ;;
+              *) echo "::error::#$PR may not ship this change to production: $status $file"; exit 1 ;;
+            esac
+          done < changes.txt
           repair=false
           grep -qx 'apps/collector/src/extract.ts' files.txt && repair=true
           jq -r '.body // ""' pr.json | grep -q '<!-- issue-agent:data-fix repair=true -->' && repair=true
           echo "issue=$issue" >> "$GITHUB_OUTPUT"
           echo "repair=$repair" >> "$GITHUB_OUTPUT"
           echo "sha=$(jq -r .merge_commit_sha pr.json)" >> "$GITHUB_OUTPUT"
-          echo "sql=$(grep -E '^packages/core/migrations/[0-9]{3}_fix_issue_[0-9]+\.sql$' files.txt | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
-          cat files.txt
+          echo "sql=$(grep -E "^packages/core/migrations/[0-9]{3}_fix_issue_${issue}\\.sql\$" files.txt | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+          cat changes.txt
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.pr.outputs.sha }}
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      # No npm cache: this job holds DATABASE_URL, and a cache can be written by other runs.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: npm
       - run: npm ci
 
       - name: Check the SQL again
@@ -77,9 +91,7 @@ jobs:
         env:
           ISSUE: ${{ steps.pr.outputs.issue }}
           SQL: ${{ steps.pr.outputs.sql }}
-        run: |
-          [ -n "$ISSUE" ] || { echo "::error::the PR body does not name its issue (Closes #n)"; exit 1; }
-          node tools/issue-agent/src/cli.ts check-fix "$ISSUE" $SQL
+        run: node tools/issue-agent/src/cli.ts check-fix "$ISSUE" $SQL
 
       - name: Apply the migrations
         env:

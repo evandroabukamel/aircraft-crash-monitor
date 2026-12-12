@@ -120,8 +120,11 @@ Errors are logged as one JSON line (`event: "api.error"`) by `src/errorLog.ts`. 
 - `src/state.ts` is the pure state machine (labels + hidden `<!-- issue-agent:... -->` comment markers);
   tests in `test/state.test.ts`. `src/cli.ts` runs on Node with type stripping (no install), so use only
   erasable TypeScript there (no enums or parameter properties) and import with `.ts` extensions.
+- Agent jobs (`refine`, `spec`, `code`, `fix`) never get `ISSUE_AGENT_TOKEN`; only `spec`'s clean-clone push step
+  and the `code-publish`/`fix-publish` jobs, which run no agent code, push and open PRs. Keep it that way, keep
+  `persist-credentials: false`, and don't add npm caches.
 - Data reports (`Wrong data: accident #N` titles or the `data-error` label) skip grill/spec: the `fix` job
-  opens an `agent:data-fix` PR with `packages/core/migrations/NNN_fix_issue_<n>.sql` and/or an `extract.ts`
+  writes the correction read-only and `fix-publish` opens an `agent:data-fix` PR with `packages/core/migrations/NNN_fix_issue_<n>.sql` and/or an `extract.ts`
   fix; merging runs `.github/workflows/data-fix.yml` (`db:migrate`, plus `repair` when rules changed).
   `checkFixSql` in `src/state.ts` limits that SQL to single-row edits of `accidents`/`articles`, and
   `accidents.corrected_by_issue` (migration 004) makes `store.ts` and `repair.ts` keep corrected fields.

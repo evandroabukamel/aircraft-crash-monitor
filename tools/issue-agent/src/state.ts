@@ -73,13 +73,21 @@ export type Action =
   | { kind: 'code'; issue: number; branch: string; change: string }
   | { kind: 'fix'; issue: number; branch: string; accidentId: number | null };
 
-export const isAgentComment = (c: Comment) => c.body.includes('<!-- issue-agent:');
+/** Login of the workflow's GITHUB_TOKEN. With ISSUE_AGENT_TOKEN the agent posts as that token's owner instead. */
+export const ACTIONS_BOT = 'github-actions[bot]';
+
+/**
+ * The agent's own comments: a hidden marker, posted by the Actions bot or with write access. Anyone can type
+ * a marker, so a stranger's comment that carries one is still a stranger's comment (never "Agent" context).
+ */
+export const isAgentComment = (c: Comment) =>
+  c.body.includes('<!-- issue-agent:') && (c.author === ACTIONS_BOT || TRUSTED_ASSOCIATIONS.has(c.authorAssociation));
 
 const isTrustedHuman = (c: Comment) => !isAgentComment(c) && TRUSTED_ASSOCIATIONS.has(c.authorAssociation);
 
 /** A refinement round or the spec report: the comments a person replies to. Error and progress notes don't count. */
 const isRoundComment = (c: Comment) =>
-  [MARKERS.questions, MARKERS.summary, MARKERS.spec, MARKERS.verdict].some((m) => c.body.includes(m));
+  isAgentComment(c) && [MARKERS.questions, MARKERS.summary, MARKERS.spec, MARKERS.verdict].some((m) => c.body.includes(m));
 
 /** The person who opened a data report may answer the agent's questions even without write access. */
 const isReporter = (issue: Issue, c: Comment) => !isAgentComment(c) && !!issue.author && c.author === issue.author;
@@ -115,10 +123,12 @@ export function namesFor(issue: Pick<Issue, 'number' | 'title'>) {
 }
 
 /** Reads `<!-- issue-agent:spec branch=... change=... -->` from the agent's spec comment. */
+/** Only the agent's own spec comment counts, and only names namesFor() could produce: never main or another branch. */
 export function parseSpecMarker(comments: Comment[]): { branch: string; change: string } | null {
   for (let i = comments.length - 1; i >= 0; i--) {
+    if (!isAgentComment(comments[i]!)) continue;
     const m = /<!-- issue-agent:spec branch=(\S+) change=(\S+) -->/.exec(comments[i]!.body);
-    if (m) return { branch: m[1]!, change: m[2]! };
+    if (m && /^issue-\d+-[a-z0-9-]+$/.test(m[2]!) && m[1] === `feat/${m[2]}`) return { branch: m[1]!, change: m[2]! };
   }
   return null;
 }

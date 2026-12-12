@@ -37,8 +37,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: npm
+          node-version: 22 # no npm cache: other workflows run agent-written code that could poison it
       - run: npm ci --ignore-scripts  # no install scripts needed to run the evals
 
       - name: Score the PR's dataset (regression gate)

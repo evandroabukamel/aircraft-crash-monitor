@@ -318,12 +318,21 @@ collaborators reach the agents.
 
 Setup, in *Settings > Secrets and variables > Actions*:
 
-- `CLAUDE_CODE_AUTH_TOKEN` (a Claude subscription token from `claude setup-token`) or `ANTHROPIC_API_KEY`, and the
-  [Claude GitHub App](https://github.com/apps/claude) installed on the repository.
-- `ISSUE_AGENT_TOKEN`: a fine-grained personal access token (or GitHub App token) with Contents, Issues
-  and Pull requests read/write. GitHub doesn't start other workflows for pull requests opened with the
-  default `GITHUB_TOKEN`, so without it the code review and SonarQube don't run on the agent's PRs.
+- `CLAUDE_CODE_AUTH_TOKEN` (a Claude subscription token from `claude setup-token`) or `ANTHROPIC_API_KEY`.
+- `ISSUE_AGENT_TOKEN`: a fine-grained personal access token (or GitHub App token) for this repository only,
+  with Contents, Issues and Pull requests read/write and without the Workflows permission. GitHub doesn't
+  start other workflows for pull requests opened with the default `GITHUB_TOKEN`, so without it the code
+  review and SonarQube don't run on the agent's PRs.
 - Optional variables: `ISSUE_AGENT_MODEL` (for example `claude-opus-5-5`) and `ISSUE_AGENT_MAX_PER_RUN` (default 2).
+
+How credentials are kept away from the agents: the agents read text other people wrote and the coding
+agents run tests they wrote, so no job that runs an agent holds `ISSUE_AGENT_TOKEN`. They get the job's own
+`GITHUB_TOKEN` with the fewest permissions (read-only for data reports), checkouts don't store tokens in
+`.git/config`, and the commands the coding agents run don't see the Claude or GitHub tokens. Separate
+`code-publish` and `fix-publish` jobs, on a fresh runner that runs none of the agent's code, take its commits
+or diff, refuse changes to `.github/` (and, for data reports, any file other than the migration and the
+extraction rules), push without force and open the PR. No workflow caches npm, so code an agent ran can't
+poison a cache that a job with secrets restores, and third-party actions are pinned by commit.
 
 *Actions > Issue agent > Run workflow* runs it by hand, for one issue or for every open one. Events
 that aren't for the agent (comments on pull requests, the agent's own comments, other label changes)
@@ -352,10 +361,12 @@ issue labeled `data-error`, skip the refinement and the spec and go to one step,
 
 Safeguards: the SQL may only update or delete single rows of `accidents` and `articles` by id (or article
 URL), with literal values and no subqueries; `node tools/issue-agent/src/cli.ts check-fix <issue> <file>`
-enforces this when the PR is opened and again before the database is touched. Every corrected accident
+enforces this when the PR is opened and again before the database is touched, and `data-fix.yml` stops if
+the merged PR changed any other file than that migration, `extract.ts` and its test. Every corrected accident
 gets `corrected_by_issue`, so later scans and `repair` don't overwrite the corrected fields. Reports from
 people without write access wait until a maintainer adds the `agent:allowed` label, so strangers can't
-spend the agent's tokens. Always review the SQL and its sources before merging: the report came from an issue.
+spend the agent's tokens. Always review the SQL, the rule change and their sources before merging: the
+report came from an issue, and `repair` runs the merged `extract.ts` with the database credentials.
 
 Extra setup: the repository variable `AOBTD_API_URL` (public API origin) and an environment `production`
 with the secret `DATABASE_URL` (optionally the variable `GEOCODER_USER_AGENT`, and required reviewers).
