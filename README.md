@@ -101,11 +101,11 @@ In **Workers Builds** (each Worker → Settings → Build), point every Worker a
 
 | Worker | Root directory | Build command | Deploy command |
 |---|---|---|---|
-| `aobtd-web` | `apps/web` | `cd ../.. && npm ci && npm run build -w @aobtd/web` | `npx wrangler deploy` |
-| `aobtd-api` | `apps/api` | `cd ../.. && npm ci` | `npx wrangler deploy` |
-| `aobtd-collector` | `apps/collector` | `cd ../.. && npm ci` | `npx wrangler deploy` |
+| `aobtd-web` | `apps/web` | `npm ci && npm run build -w @aobtd/web` | `npx wrangler deploy` |
+| `aobtd-api` | `apps/api` | `npm ci` | `npx wrangler deploy` |
+| `aobtd-collector` | `apps/collector` | `npm ci` | `npx wrangler deploy` |
 
-The API and collector need no build step: Wrangler bundles them from TypeScript, including `@aobtd/core` from source. Optional **build watch paths** keep unrelated commits from redeploying a Worker: `apps/<app>/*` and `packages/core/*`.
+Don't put `cd` in a build command: Workers Builds doesn't run it. Run from an app's folder, `npm ci` installs only that workspace's dependencies (still from the root `package-lock.json`), so every tool a build script calls, such as `tsc` for the site, must be in that app's own `package.json`. The API and collector need no build step: Wrangler bundles them from TypeScript, including `@aobtd/core` from source. Optional **build watch paths** keep unrelated commits from redeploying a Worker: `apps/<app>/*` and `packages/core/*`.
 
 Settings per Worker:
 
