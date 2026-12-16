@@ -17,7 +17,10 @@
   // Worker Previews (PR branches) need this block or Workers Builds fails. Cron triggers never run
   // in a preview, so a PR branch doesn't scan sources or write to the database on its own.
   "previews": { "placement": { "mode": "smart" } },
-  "observability": { "enabled": false }
+  "observability": { "enabled": false },
+  "vars": {
+    "MCP_HTTP_PORT": "2096"
+  }
   // Secrets (dashboard or `wrangler secret put`): DATABASE_URL, and MCP_TOKEN to enable /mcp.
   // Optional Langfuse tracing: secrets LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY, and variables
   // LANGFUSE_BASE_URL (region), LANGFUSE_TRACING_ENVIRONMENT and LANGFUSE_RELEASE.
